@@ -221,6 +221,25 @@ header.scrolled{background:color-mix(in srgb,var(--bg) 94%,transparent);box-shad
 .fr-ebay-reset{display:block;flex:0 0 auto!important;margin:0 auto;background:#111!important;color:#fff!important;border-color:#111!important;min-width:150px}
 @media(max-width:700px){.fr-ebay-grid-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.fr-ebay-grid-four{grid-template-columns:minmax(0,1fr)}}
+.it-ebay-calc-card{max-width:850px;margin:0 auto}
+.it-ebay-calc-card .cc-head{display:none}
+.it-ebay-fields{display:grid;gap:18px 22px}
+.it-ebay-grid-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 22px;align-items:end}
+.it-ebay-fields .field{margin-bottom:0}
+.it-ebay-fields .field label{justify-content:center;text-align:center}
+#ebayPageReviewed:empty{display:none}
+.it-ebay-layout>div:first-child>h1,.it-ebay-layout>div:first-child>p{text-align:center}
+.it-ebay-layout #ebayPageReviewed{display:block;text-align:center;margin:-12px 0 22px;color:var(--muted)}
+.it-ebay-hint{display:block;margin-top:3px;text-align:center;font-size:.68rem;line-height:1.25;font-style:italic;color:var(--muted)}
+.it-ebay-results{display:grid;gap:7px;margin:18px 0 12px;text-align:center}
+.it-ebay-result-title{font-size:1.2rem;font-weight:800;color:var(--muted)}
+.it-ebay-fee-title strong{color:#f00}
+.it-ebay-result-rate{font-size:.96rem;font-weight:700;color:var(--muted)}
+.it-ebay-profit-title strong{color:#16a34a}
+.it-ebay-profit-margin{font-size:.95rem;font-weight:600;color:var(--muted)}
+.it-ebay-reset{display:block;flex:0 0 auto!important;margin:0 auto;background:#111!important;color:#fff!important;border-color:#111!important;min-width:195px}
+@media(max-width:700px){.it-ebay-grid-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.it-ebay-grid-four{grid-template-columns:minmax(0,1fr)}}
 .mobile-menu{display:flex;position:absolute;top:100%;left:0;right:0;background:var(--card);border-bottom:1px solid var(--border);padding:0 24px;flex-direction:column;gap:4px;max-height:0;overflow-x:hidden;overflow-y:auto;opacity:0;visibility:hidden;pointer-events:none;transform:perspective(900px) rotateX(-12deg) translateY(-10px);transform-origin:top center;box-shadow:var(--shadow-lg);transition:max-height .34s ease,padding .25s ease,opacity .2s ease,transform .3s ease,visibility 0s linear .34s}
 .mobile-menu.open{max-height:calc(100vh - 68px);padding:14px 24px 18px;opacity:1;visibility:visible;pointer-events:auto;transform:perspective(900px) rotateX(0) translateY(0);transition:max-height .34s ease,padding .25s ease,opacity .2s ease,transform .3s ease,visibility 0s}
 .mobile-menu a{text-decoration:none;color:var(--text);font-weight:500;padding:12px 10px;border-bottom:1px solid var(--border);border-radius:8px;opacity:0;transform:perspective(700px) rotateX(-18deg) translateY(-7px);transform-origin:top center;transition:color .2s,background .2s,border-color .2s,opacity .2s ease,transform .25s ease}
@@ -999,6 +1018,17 @@ const FR_EBAY_FIELDS=[
   {id:"paymentMethod",label:"Mode de paiement",type:"select",options:["PayPal"],default:"PayPal",group:"options"},
   {id:"international",label:"Ventes internationales?",type:"select",options:["Non","Oui"],default:"Non",group:"options"}
 ];
+const IT_EBAY_FIELDS=[
+  {id:"price",label:"Selling price",group:"sale"},
+  {id:"shippingCharged",label:"Shipping costs",hint:"The amount charged to the buyer for shipping.",group:"sale"},
+  {id:"cost",label:"Cost of the item",hint:"Includes the VAT you paid for the item.",group:"sale"},
+  {id:"shipping",label:"Shipping costs",hint:"Includes the VAT you paid for shipping.",group:"sale"},
+  {id:"orders",label:"Order No.(s)",placeholder:"1",value:1,group:"options"},
+  {id:"sellerType",label:"Type of seller?",type:"select",options:["Non-professional","Professional"],default:"Non-professional",group:"options"},
+  {id:"destination",label:"International sales?",type:"select",options:["No","Yes"],default:"No",group:"options"},
+  {id:"promo",label:"FVF promotion?",type:"select",options:["No","80% off FVF","50% off FVF","Max €3 FVF"],default:"No",group:"options"},
+  {id:"adRate",label:"Sponsored Listing Rate (%)",group:"ad"}
+];
 
 function computeUsEbay(v){
   const orders=Math.max(1,Math.floor(v.orders||1));
@@ -1128,6 +1158,47 @@ function computeFrEbayPaypal(v){
   ];
 }
 
+function computeItEbay(v){
+  const orders=Math.max(1,Math.floor(v.orders||1));
+  const salePerOrder=(v.price||0)+(v.shippingCharged||0);
+  const sale=salePerOrder*orders;
+  const professional=v.sellerType==="Professional";
+  let fvfRate=professional
+    ?({
+      "Tech Devices":4.3,
+      "Tech Accessories":6.1,
+      "Tires and wheels":6.5,
+      "Parts and accessories for cars and motorcycles":9.6,
+      "Wine, Coffee and Gastronomy":8.7,
+      "Everything else":8.7
+    }[v.category]||8.7)
+    :5;
+  const internationalRate=v.destination==="Yes"?1.95:0;
+  const adRate=v.adRate||0;
+  const beforePromotion=ebayTierFee(salePerOrder,professional&&v.category==="Tires and wheels"
+    ?[{limit:500,rate:6.5},{limit:Infinity,rate:2}]
+    :[{limit:Infinity,rate:fvfRate}])*orders;
+  let finalValueFee=beforePromotion;
+  if(v.promo==="80% off FVF") finalValueFee*=0.2;
+  else if(v.promo==="50% off FVF") finalValueFee*=0.5;
+  else if(v.promo==="Max €3 FVF") finalValueFee=Math.min(finalValueFee,3*orders);
+  const fixedFeeBeforeVat=0.35/1.22;
+  const feeBeforeVat=finalValueFee+sale*(internationalRate+adRate)/100+fixedFeeBeforeVat*orders;
+  const ebayFee=feeBeforeVat*1.22;
+  const profit=sale-(v.cost||0)*orders-(v.shipping||0)*orders-ebayFee;
+  const margin=sale>0?profit/sale*100:0;
+  const percentage=professional&&v.category==="Tires and wheels"&&salePerOrder>500?2:fvfRate;
+  const promoRate=v.promo==="80% off FVF"?0.2:v.promo==="50% off FVF"?0.5:1;
+  const effectiveFvfRate=sale>0?finalValueFee/sale*100:v.promo==="Max €3 FVF"?0:percentage*promoRate;
+  const percentageText=(effectiveFvfRate+adRate).toFixed(2).replace(".",",")+"% + "+internationalRate.toFixed(2).replace(".",",")+"% + "+money(0.35,"EUR");
+  return [
+    {label:"eBay commission",value:money(ebayFee,"EUR")},
+    {label:"Percentage of cost",value:percentageText+" (includes 22% VAT)"},
+    {label:"Total profit",value:money(profit,"EUR")},
+    {label:"Profit margin",value:margin.toFixed(2)+"%"}
+  ];
+}
+
 function createEbayMarketTool(code){
   const market=EBAY_MARKETS[code];
   const symbol=market.currency==="CAD"?"C$":market.currency==="AUD"?"A$":currencySymbol(market.currency);
@@ -1171,6 +1242,14 @@ function createEbayMarketTool(code){
       fields:FR_EBAY_FIELDS,compute:computeFrEbayPaypal
     };
   }
+  if(code==="IT"){
+    return {
+      cat:"eBay",title:market.name+" Fee Calculator",
+      desc:"Estimate eBay Italy fees and profit with the selected seller type and order details.",
+      ebayMarket:true,ebayIT:true,ebayMarketCode:code,currency:market.currency,feeKey:"ebay",
+      fields:IT_EBAY_FIELDS,compute:computeItEbay
+    };
+  }
   const fields=[
     {id:"price",label:"Sold price",prefix:symbol},
     {id:"shippingCharged",label:"Shipping charged",prefix:symbol},
@@ -1190,7 +1269,7 @@ function createEbayMarketTool(code){
 
 function buildCalculator(el, cfg){
   const ebayLayout=cfg.ebayMarket||cfg.ebayUK;
-  const customEbay=cfg.ebayUK||cfg.ebayUS||cfg.ebayCA||cfg.ebayAU||cfg.ebayDE||cfg.ebayFR;
+  const customEbay=cfg.ebayUK||cfg.ebayUS||cfg.ebayCA||cfg.ebayAU||cfg.ebayDE||cfg.ebayFR||cfg.ebayIT;
   const renderField=f=>`
       <div class="field${cfg.ebayUK&&f.fullWidth?" uk-ebay-full-width":""}" id="fld-${f.id}">
         <label>${f.label} ${f.tip?`<span class="tip${cfg.ebayUS?" us-ebay-tip":cfg.ebayCA?" ca-ebay-tip":cfg.ebayAU?" au-ebay-tip":""}" title="${f.tip}">${cfg.ebayUS||cfg.ebayCA||cfg.ebayAU?"ⓘ":"?"}</span>`:""}</label>
@@ -1200,11 +1279,11 @@ function buildCalculator(el, cfg){
               <input type="number" id="in-${f.id}" inputmode="decimal" placeholder="${f.placeholder||"0.00"}" value="${f.value!==undefined?f.value:""}" min="0" step="any">
               ${f.suffix?`<span class="suffix">${f.suffix}</span>`:""}
             </div>`}
-        ${f.hint?`<small class="${cfg.ebayDE?"de-ebay-hint":"uk-ebay-hint"}">${f.hint}</small>`:""}
+        ${f.hint?`<small class="${cfg.ebayDE?"de-ebay-hint":cfg.ebayIT?"it-ebay-hint":"uk-ebay-hint"}">${f.hint}</small>`:""}
         <div class="err-msg">Please enter a valid non-negative number.</div>
       </div>`;
   el.innerHTML = `
-      <div class="calc-card ${cfg.ebayUK?"uk-ebay-calc-card":""} ${cfg.ebayUS?"us-ebay-calc-card":""} ${cfg.ebayCA?"ca-ebay-calc-card":""} ${cfg.ebayAU?"au-ebay-calc-card":""} ${cfg.ebayDE?"de-ebay-calc-card":""} ${cfg.ebayFR?"fr-ebay-calc-card":""}">
+      <div class="calc-card ${cfg.ebayUK?"uk-ebay-calc-card":""} ${cfg.ebayUS?"us-ebay-calc-card":""} ${cfg.ebayCA?"ca-ebay-calc-card":""} ${cfg.ebayAU?"au-ebay-calc-card":""} ${cfg.ebayDE?"de-ebay-calc-card":""} ${cfg.ebayFR?"fr-ebay-calc-card":""} ${cfg.ebayIT?"it-ebay-calc-card":""}">
         ${customEbay?"":`<div class="cc-head"><h3>${cfg.title}</h3><span class="badge-live">Live</span></div>`}
     ${cfg.feeKey&&!ebayLayout?feeToolControls(cfg):""}
       ${cfg.ebayUS?`<div class="us-ebay-fields">
@@ -1229,13 +1308,17 @@ function buildCalculator(el, cfg){
       </div>`:cfg.ebayFR?`<div class="fr-ebay-fields">
         <div class="fr-ebay-grid-four">${cfg.fields.filter(f=>f.group==="sale").map(renderField).join("")}</div>
         <div class="fr-ebay-grid-four">${cfg.fields.filter(f=>f.group==="options").map(renderField).join("")}</div>
+      </div>`:cfg.ebayIT?`<div class="it-ebay-fields">
+        <div class="it-ebay-grid-four">${cfg.fields.filter(f=>f.group==="sale").map(renderField).join("")}</div>
+        <div class="it-ebay-grid-four">${cfg.fields.filter(f=>f.group==="options").map(renderField).join("")}</div>
+        <div>${cfg.fields.filter(f=>f.group==="ad").map(renderField).join("")}</div>
       </div>`:`${ebayLayout?`<div class="${cfg.ebayUK?"uk-ebay-fields-grid":"ebay-fields-grid"}">`:""}
         ${cfg.fields.map(renderField).join("")}
       ${ebayLayout?"</div>":""}`}
       <div id="res-${cfg.id}"></div>
       <div class="calc-actions">
         ${customEbay
-          ? `<button class="btn btn-gold ${cfg.ebayUS?"us-ebay-reset":cfg.ebayCA?"ca-ebay-reset":cfg.ebayAU?"au-ebay-reset":cfg.ebayDE?"de-ebay-reset":cfg.ebayFR?"fr-ebay-reset":"uk-ebay-reset"}" onclick="resetCalc('${cfg.id}')">${cfg.ebayDE?"Rechner zurücksetzen":cfg.ebayFR?"Réinitialiser la calculatrice":"Reset calculator"}</button>`
+          ? `<button class="btn btn-gold ${cfg.ebayUS?"us-ebay-reset":cfg.ebayCA?"ca-ebay-reset":cfg.ebayAU?"au-ebay-reset":cfg.ebayDE?"de-ebay-reset":cfg.ebayFR?"fr-ebay-reset":cfg.ebayIT?"it-ebay-reset":"uk-ebay-reset"}" onclick="resetCalc('${cfg.id}')">${cfg.ebayDE?"Rechner zurücksetzen":cfg.ebayFR?"Réinitialiser la calculatrice":cfg.ebayIT?"Reimposta calcolatrice":"Reset calculator"}</button>`
           : `${cfg.button!==false?`<button class="btn btn-gold" onclick="runCalc('${cfg.id}')">${cfg.buttonText||"Calculate"}</button>`:""}
             <button class="btn btn-outline" onclick="resetCalc('${cfg.id}')">Reset</button>
             <button class="btn btn-outline" onclick="copyResult('${cfg.id}')">Copy Result</button>`}
@@ -1290,7 +1373,7 @@ function runCalc(id, silent){
   });
   const resEl=document.getElementById("res-"+id);
   if(hasError){ if(!silent) toast("Please fix the highlighted fields."); return; }
-  if(!anyValue&&!cfg.ebayUK&&!cfg.ebayUS&&!cfg.ebayCA&&!cfg.ebayAU&&!cfg.ebayDE&&!cfg.ebayFR){ resEl.innerHTML=emptyState(); return; }
+  if(!anyValue&&!cfg.ebayUK&&!cfg.ebayUS&&!cfg.ebayCA&&!cfg.ebayAU&&!cfg.ebayDE&&!cfg.ebayFR&&!cfg.ebayIT){ resEl.innerHTML=emptyState(); return; }
   if(cfg.feeKey&&!cfg.ebayUK&&!cfg.ebayMarket){
     const feePct=document.getElementById("toolRatePct-"+id).value.trim();
     const fixedFee=document.getElementById("toolRateFixed-"+id).value.trim();
@@ -1365,6 +1448,14 @@ function runCalc(id, silent){
       <div class="fr-ebay-result-title">Frais PayPal: <strong>${values["Frais PayPal"]}</strong></div>
       <div class="fr-ebay-result-rate">Pourcentage de frais: ${values["Pourcentage de frais"]}</div>
     </div>`;
+  } else if(cfg.ebayIT){
+    const values=Object.fromEntries(out.map(result=>[result.label,result.value]));
+    resEl.innerHTML=`<div class="it-ebay-results">
+      <div class="it-ebay-result-title it-ebay-fee-title">eBay commission: <strong>${values["eBay commission"]}</strong></div>
+      <div class="it-ebay-result-rate">Percentage of cost: ${values["Percentage of cost"]}</div>
+      <div class="it-ebay-result-title it-ebay-profit-title">Total profit: <strong>${values["Total profit"]}</strong></div>
+      <div class="it-ebay-profit-margin">Profit margin: ${values["Profit margin"]}</div>
+    </div>`;
   } else {
     resEl.innerHTML = `<div class="results">${out.map(r=> r.main
       ? `<div class="result-main"><div class="rm-label">${r.label}</div><div class="rm-value ${r.neg?"":""}" style="${r.neg?'color:#DC2626':''}">${r.value}</div></div>`
@@ -1386,7 +1477,7 @@ function resetCalc(id){
     document.getElementById("fld-"+f.id).classList.remove("error");
   });
   if(window.__lastResults) delete window.__lastResults[id];
-  if(cfg.ebayUK||cfg.ebayUS||cfg.ebayCA||cfg.ebayAU||cfg.ebayDE||cfg.ebayFR) runCalc(id,true);
+  if(cfg.ebayUK||cfg.ebayUS||cfg.ebayCA||cfg.ebayAU||cfg.ebayDE||cfg.ebayFR||cfg.ebayIT) runCalc(id,true);
   else document.getElementById("res-"+id).innerHTML = cfg.instant? emptyState():"";
   toast("Calculator reset.");
 }
@@ -2424,17 +2515,19 @@ function pageEbayMarketplace(code="GB",legacyRoute=false){
 function mountEbayMarketplaceCalculator(code){
   const market=EBAY_MARKETS[code];
   if(!market){ console.error("Unsupported eBay marketplace:",code); return; }
-  const screenshotLayout=code==="GB"||code==="US"||code==="CA"||code==="AU"||code==="DE"||code==="FR";
+  const screenshotLayout=code==="GB"||code==="US"||code==="CA"||code==="AU"||code==="DE"||code==="FR"||code==="IT";
   const germanLayout=code==="DE";
   const frenchLayout=code==="FR";
+  const italianLayout=code==="IT";
   const select=document.getElementById("ebayCountrySelect");
   if(select) select.value=code;
   document.getElementById("ebayPageLayout").classList.toggle("ebay-single-column",screenshotLayout);
   document.getElementById("ebayPageLayout").classList.toggle("de-ebay-layout",germanLayout);
   document.getElementById("ebayPageLayout").classList.toggle("fr-ebay-layout",frenchLayout);
-  document.getElementById("ebayPageTitle").textContent=germanLayout?"🇩🇪 eBay Fee Calculator":frenchLayout?"🇫🇷 Calculateur de frais eBay":market.name+" Fee Calculator";
-  document.getElementById("ebayPageDescription").textContent=germanLayout?"Calculate final value fees and profit when selling on eBay.de!":frenchLayout?"Calculez les frais PayPal et les coûts de vente sur eBay.fr.":"Estimate profit using "+market.name+"'s marketplace fee rules, currency and seller options.";
-  document.getElementById("ebayPageReviewed").textContent=germanLayout?"Current as of March 7, 2025":frenchLayout?"À jour au 7 mars 2025":"";
+  document.getElementById("ebayPageLayout").classList.toggle("it-ebay-layout",italianLayout);
+  document.getElementById("ebayPageTitle").textContent=germanLayout?"🇩🇪 eBay Fee Calculator":frenchLayout?"🇫🇷 Calculateur de frais eBay":italianLayout?"🇮🇹 eBay Fee Calculator":market.name+" Fee Calculator";
+  document.getElementById("ebayPageDescription").textContent=germanLayout?"Calculate final value fees and profit when selling on eBay.de!":frenchLayout?"Calculez les frais PayPal et les coûts de vente sur eBay.fr.":italianLayout?"Calculate eBay fees and profit when selling on eBay.it!":"Estimate profit using "+market.name+"'s marketplace fee rules, currency and seller options.";
+  document.getElementById("ebayPageReviewed").textContent=germanLayout?"Current as of March 7, 2025":frenchLayout?"À jour au 7 mars 2025":italianLayout?"Current as of March 7, 2025":"";
   const config=ebayMarketToolConfig(code);
   buildCalculator(document.getElementById("toolCalc"),{...config,id:"ebay-unified",title:"Fees and selling costs",button:"auto"});
   document.getElementById("ebayMarketTrust").innerHTML=screenshotLayout?"":`<div class="trust-panel"><span class="tp-icon">ⓘ</span><div><strong>Fee data:</strong> ${market.reviewed}. Fees vary by category, account and destination. Treat this as an estimate and confirm your listing's fee preview. <a href="${market.official}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Official eBay fees</a>.</div></div>`;
