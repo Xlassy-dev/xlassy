@@ -463,11 +463,11 @@ const FEE_DATA = {
     walmart: "https://marketplace.walmart.com/pricing"
   },
   marketplaces: {
-    amazon:  { name:"Amazon",  referralPct:0.15, fixedFee:0,    fulfillmentPct:0.00, paymentPct:0,  paymentFixed:0,   categories:["Most categories 15%"] },
+    amazon:  { name:"Amazon",  referralPct:0.15, fixedFee:0.30, fulfillmentPct:0.00, paymentPct:0,  paymentFixed:0,   categories:["Category-dependent referral percentage; commonly a $0.30 minimum"] },
     ebay:    { name:"eBay",    referralPct:0.135,fixedFee:0.30, fulfillmentPct:0,    paymentPct:0,  paymentFixed:0,   categories:["Most categories 13.25% + $0.30"] },
     shopify: { name:"Shopify", referralPct:0,    fixedFee:0,    fulfillmentPct:0,    paymentPct:0.029,paymentFixed:0.30, categories:["Basic plan 2.9% + $0.30"] },
-    etsy:    { name:"Etsy",    referralPct:0.065,fixedFee:0.20, fulfillmentPct:0,    paymentPct:0.03, paymentFixed:0.25, categories:["Transaction 6.5% + $0.20, payment 3% + $0.25"] },
-    walmart: { name:"Walmart", referralPct:0.15, fixedFee:0,    fulfillmentPct:0,    paymentPct:0,  paymentFixed:0,   categories:["Referral fee 15%"] }
+    etsy:    { name:"Etsy",    referralPct:0.065,fixedFee:0.20, fulfillmentPct:0,    paymentPct:0.03, paymentFixed:0.25, categories:["6.5% transaction + 3% US payment processing; $0.20 listing + $0.25 processing"] },
+    walmart: { name:"Walmart", referralPct:0.15, fixedFee:0,    fulfillmentPct:0,    paymentPct:0,  paymentFixed:0,   categories:["US category referral rates vary by product and sales price; WFS is additional"] }
   }
 };
 const COUNTRY_CODES = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
@@ -528,11 +528,12 @@ function loadCountryRates(code){
 }
 function feeToolControls(cfg){
   const rate=countryDefaultRates("US")[cfg.feeKey];
+  const fixedFee=cfg.feeFixedPreset!==undefined?cfg.feeFixedPreset:rate?rate.fixedFee:"";
   return `<div class="field"><label for="toolCountry-${cfg.id}">Country / marketplace region</label><select id="toolCountry-${cfg.id}" data-current-country="US" onchange="changeFeeToolCountry('${cfg.id}','${cfg.feeKey}',this.value)">${countrySelectOptions("US")}</select></div>
     <div class="field"><label for="toolCurrency-${cfg.id}">Currency for all amounts (no conversion)</label><select id="toolCurrency-${cfg.id}" onchange="changeFeeToolCurrency('${cfg.id}',this.value)">${currencySelectOptions("USD")}</select></div>
-    <div class="country-rate" style="margin-bottom:14px"><strong>${FEE_DATA.marketplaces[cfg.feeKey].name} fee rate</strong><p class="country-note">US preset is prefilled. For other countries, enter the current rate from the official fee schedule.</p>
-      <label for="toolRatePct-${cfg.id}">Total fee rate (%)</label><input type="number" id="toolRatePct-${cfg.id}" min="0" max="100" step="any" value="${rate?rate.feePct:""}" oninput="updateFeeToolRate('${cfg.id}','${cfg.feeKey}')">
-      <label for="toolRateFixed-${cfg.id}">Flat fee per order (<span class="tool-currency-label">USD</span>)</label><input type="number" id="toolRateFixed-${cfg.id}" min="0" step="any" value="${rate?rate.fixedFee:""}" oninput="updateFeeToolRate('${cfg.id}','${cfg.feeKey}')">
+    <div class="country-rate" style="margin-bottom:14px"><strong>${cfg.feeGroupLabel||FEE_DATA.marketplaces[cfg.feeKey].name+" fee rate"}</strong><p class="country-note">${cfg.feeInstruction||"US preset is prefilled. For other countries, enter the current rate from the official fee schedule."}</p>
+      <label for="toolRatePct-${cfg.id}">${cfg.feeRateLabel||"Total fee rate (%)"}</label><input type="number" id="toolRatePct-${cfg.id}" min="0" max="100" step="any" value="${rate?rate.feePct:""}" oninput="updateFeeToolRate('${cfg.id}','${cfg.feeKey}')">
+      <label for="toolRateFixed-${cfg.id}">${cfg.feeFixedLabel||"Flat fee per order"} (<span class="tool-currency-label">USD</span>)</label><input type="number" id="toolRateFixed-${cfg.id}" min="0" step="any" value="${fixedFee}" oninput="updateFeeToolRate('${cfg.id}','${cfg.feeKey}')">
     </div>`;
 }
 function setFeeToolCurrency(id,currency){
@@ -827,7 +828,7 @@ function buildCalculator(el, cfg){
         ${f.type==="select"
           ? `<select id="in-${f.id}"${cfg.ebayUK&&f.id==="country"?` onchange="changeEbayCountry('${cfg.id}')"`:""}>${(f.options||[]).map(o=>`<option value="${typeof o==="string"?o:o.value}"${(typeof o==="string"?f.default===o:f.default===o.value)?" selected":""}>${typeof o==="string"?o:o.label}</option>`).join("")}</select>`
           : `<div class="input-wrap">${f.prefix?`<span class="prefix ${cfg.feeKey&&!ebayLayout?"calc-currency-prefix":""} ${cfg.ebayUK?"ebay-currency-prefix":""}">${cfg.ebayUK&&f.prefix?currencySymbol("GBP"):f.prefix}</span>`:""}
-              <input type="number" id="in-${f.id}" inputmode="decimal" placeholder="${f.placeholder||"0.00"}" min="0" step="any">
+              <input type="number" id="in-${f.id}" inputmode="decimal" placeholder="${f.placeholder||"0.00"}" value="${f.value!==undefined?f.value:""}" min="0" step="any">
               ${f.suffix?`<span class="suffix">${f.suffix}</span>`:""}
             </div>`}
           <div class="err-msg">Please enter a valid non-negative number.</div>
@@ -881,7 +882,7 @@ function runCalc(id, silent){
       else { vals[f.id]=0; fld.classList.remove("error"); }
       return;
     }
-    const v=parseFloat(raw); anyValue=true;
+    const v=parseFloat(raw); if(f.value===undefined||Number(raw)!==Number(f.value)) anyValue=true;
     if(isNaN(v)||v<0){ fld.classList.add("error"); hasError=true; } else { vals[f.id]=v; fld.classList.remove("error"); }
   });
   const resEl=document.getElementById("res-"+id);
@@ -916,7 +917,7 @@ function resetCalc(id){
       const firstOption=f.options&&f.options[0];
       inp.value=f.default!==undefined?f.default:(typeof firstOption==="string"?firstOption:firstOption?firstOption.value:"");
     }
-    else inp.value="";
+    else inp.value=f.value!==undefined?f.value:"";
     document.getElementById("fld-"+f.id).classList.remove("error");
   });
   if(window.__lastResults) delete window.__lastResults[id];
@@ -953,6 +954,136 @@ async function copyResult(id){
     textarea.remove();
   }
   toast(copied?"Result copied to clipboard.":"Clipboard access was blocked by the browser.");
+}
+
+function solveBreakEvenPrice(fixedCosts, variableFees){
+  if(!Number.isFinite(fixedCosts)||fixedCosts<0) return NaN;
+  let low=0, high=Math.max(1,fixedCosts);
+  for(let i=0;i<80&&high-variableFees(high)<fixedCosts;i++){
+    high*=2;
+    if(!Number.isFinite(high)) return NaN;
+  }
+  if(high-variableFees(high)<fixedCosts) return NaN;
+  for(let i=0;i<64;i++){
+    const mid=(low+high)/2;
+    if(mid-variableFees(mid)>=fixedCosts) high=mid;
+    else low=mid;
+  }
+  return high;
+}
+function amazonCategoryFees(amount,category){
+  const tier=tiers=>{
+    let fee=0,lower=0;
+    for(const entry of tiers){
+      const portion=Math.max(0,Math.min(amount,entry.limit)-lower);
+      fee+=portion*entry.rate/100;
+      lower=entry.limit;
+      if(amount<=entry.limit) break;
+    }
+    return fee;
+  };
+  let referral,minimum=0.30;
+  switch(category){
+    case "3D Printers": referral=tier([{limit:200,rate:12},{limit:Infinity,rate:5}]);break;
+    case "Amazon Device Accessories": referral=amount*0.45;break;
+    case "Appliances - Compact": referral=tier([{limit:300,rate:15},{limit:Infinity,rate:8}]);break;
+    case "Appliances - Full-size": referral=amount*0.08;break;
+    case "Automotive and Powersports":
+    case "Base Equipment Power Tools":
+    case "Business, Industrial, and Scientific Supplies": referral=amount*0.12;break;
+    case "Baby Products":
+    case "Beauty, Health, and Personal Care": referral=amount*(amount<=10?8:15)/100;break;
+    case "Backpacks, Handbags, and Luggage":
+    case "Eyewear":
+    case "Footwear":
+    case "Home and Kitchen":
+    case "Lawn and Garden":
+    case "Mattresses":
+    case "Office Products":
+    case "Sports and Outdoors":
+    case "Tools and Home Improvement":
+    case "Toys and Games":
+    case "Everything Else": referral=amount*0.15;break;
+    case "Clothing and Accessories": referral=amount*(amount<=15?5:amount<=20?10:17)/100;break;
+    case "Computers":
+    case "Consumer Electronics": referral=amount*0.08;break;
+    case "Electronics Accessories": referral=tier([{limit:100,rate:15},{limit:Infinity,rate:8}]);break;
+    case "Fine Art":
+      referral=tier([{limit:100,rate:20},{limit:1000,rate:15},{limit:5000,rate:10},{limit:Infinity,rate:5}]);
+      minimum=1;
+      break;
+    case "Furniture": referral=tier([{limit:200,rate:15},{limit:Infinity,rate:10}]);break;
+    case "Gift Cards": referral=amount*0.20;minimum=0;break;
+    case "Grocery and Gourmet": referral=amount*(amount<=15?8:15)/100;break;
+    case "Jewelry": referral=tier([{limit:250,rate:20},{limit:Infinity,rate:5}]);break;
+    case "Lawn Mowers and Snow Throwers": referral=amount*(amount<=500?15:8)/100;break;
+    case "Media - Books, DVD, Music, Software, Video":
+      referral=amount*0.15;
+      minimum=0;
+      break;
+    case "Merchant Fulfilled Services": referral=amount*0.20;break;
+    case "Musical Instruments and AV Production": referral=amount*0.15;break;
+    case "Pet Supplies": referral=amount*0.15;break;
+    case "Veterinary Diets": referral=amount*0.22;break;
+    case "Tires": referral=amount*0.10;break;
+    case "Video Games and Gaming Accessories":
+      referral=amount*0.15;
+      minimum=0;
+      break;
+    case "Video Game Consoles":
+      referral=amount*0.08;
+      minimum=0;
+      break;
+    case "Watches": referral=tier([{limit:1500,rate:16},{limit:Infinity,rate:3}]);break;
+    default: referral=amount*0.15;
+  }
+  const closing=category==="Media - Books, DVD, Music, Software, Video"?1.80:0;
+  return {referral:Math.max(referral,minimum),closing};
+}
+function walmartReferralFee(amount,category){
+  const tier=(limit,lowerRate,upperRate)=>Math.min(amount,limit)*lowerRate/100+Math.max(0,amount-limit)*upperRate/100;
+  const flat=rate=>amount*rate/100;
+  switch(category){
+    case "Apparel & Accessories": return flat(amount<=15?5:amount<=20?10:15);
+    case "Appliances - Compact": return tier(300,12,8);
+    case "Appliances - Major": return flat(8);
+    case "Automotive & Powersports":
+    case "Base Power Tools":
+    case "Industrial & Scientific Supplies": return flat(12);
+    case "Baby Products":
+    case "Beauty, Health & Personal Care": return flat(amount<=10?8:15);
+    case "Books":
+    case "Luggage & Travel Accessories":
+    case "Music":
+    case "Office Products":
+    case "Pet Supplies":
+    case "Shoes, Handbags, Backpacks & Sunglasses":
+    case "Software & Computer Video Games":
+    case "Tools & Home Improvement":
+    case "Toys & Games":
+    case "Video & DVD": return flat(15);
+    case "Camera & Photo":
+    case "Collectibles (approved sellers)":
+    case "Consumer Electronics": return flat(8);
+    case "Electronics Accessories": return tier(100,15,8);
+    case "Home, Kitchen, Decor & Garden":
+      return flat(15);
+    case "Indoor & Outdoor Furniture": return tier(200,15,10);
+    case "Grocery": return flat(amount<=15?8:15);
+    case "Jewelry & Precious Metals": return tier(250,20,5);
+    case "Musical Instruments": return flat(12);
+    case "Printer Cartridges": return flat(12);
+    case "Outdoor Power Tools": return flat(amount<=500?15:8);
+    case "Optics, Trail Monitors & Night Vision": return flat(8);
+    case "Personal Computers": return flat(6);
+    case "Plumbing, Heating, Cooling & Ventilation":
+    case "Tires & Wheels": return flat(10);
+    case "Outdoors Products and Sports":
+    case "Everything Else": return flat(15);
+    case "Video Game Consoles": return flat(8);
+    case "Watches": return tier(1500,15,3);
+    default: return flat(15);
+  }
 }
 
 /* ================= TOOL DEFINITIONS ================= */
@@ -1088,16 +1219,129 @@ const TOOLS = {
     const margin=v.price>0?profit/v.price*100:NaN, roi=v.cost>0?profit/v.cost*100:NaN;
     return [{label:"Net Profit",value:money(profit,countryRate.currency),main:true,neg:profit<0},{label:"Profit Margin",value:pct(margin),neg:margin<0},{label:"ROI",value:pct(roi),neg:roi<0},{label:"Final Value Fee",value:money(baseFees,countryRate.currency)},{label:"Promoted Listing Fee",value:money(promotedFee,countryRate.currency)},{label:"Other Fees",value:money(internationalFee+currencyConversion+charityFee+salesTaxFee+vatOnFees,countryRate.currency)},{label:"Total Costs",value:money(itemCost+shippingCost+fees,countryRate.currency)},{label:"Break-Even Sold Price",value:money((itemCost+shippingCost+fees)/(orders*(1-variableFeePct/100)),countryRate.currency)}];
   }},
-  "amazon-fba-profit-calculator": { cat:"Amazon", title:"Amazon FBA Profit Calculator", desc:"Estimate your Amazon FBA profit after referral fees and fulfillment costs.", fields:[
-    {id:"cost",label:"Product Cost",prefix:"$"},
-    {id:"price",label:"Selling Price",prefix:"$"},
-    {id:"fba",label:"FBA Fulfillment Fee",prefix:"$",tip:"Amazon's per-unit fulfillment fee."},
-    {id:"ads",label:"Advertising Cost",prefix:"$"},
-    {id:"other",label:"Other Expenses",prefix:"$"}
-  ], feeKey:"amazon", compute:v=>{
-    const referral=v.price*v.feePct/100+v.feeFixed, profit=v.price-v.cost-v.fba-referral-v.ads-v.other;
+  "amazon-fba-profit-calculator": { cat:"Amazon", title:"Amazon US FBA Profit Calculator", desc:"Estimate Amazon US profit after category referral fees, FBA costs, selling-plan costs and advertising.", fields:[
+    {id:"price",label:"Total selling price (including shipping)",prefix:"$",tip:"Amazon referral fees use the total price paid by the buyer."},
+    {id:"category",label:"Amazon product fee category",type:"select",options:[
+      "3D Printers","Amazon Device Accessories","Appliances - Compact","Appliances - Full-size","Automotive and Powersports","Base Equipment Power Tools","Baby Products","Backpacks, Handbags, and Luggage","Beauty, Health, and Personal Care","Business, Industrial, and Scientific Supplies","Clothing and Accessories","Computers","Consumer Electronics","Electronics Accessories","Eyewear","Fine Art","Footwear","Furniture","Gift Cards","Grocery and Gourmet","Home and Kitchen","Jewelry","Lawn and Garden","Lawn Mowers and Snow Throwers","Mattresses","Media - Books, DVD, Music, Software, Video","Merchant Fulfilled Services","Musical Instruments and AV Production","Office Products","Pet Supplies","Veterinary Diets","Sports and Outdoors","Tires","Tools and Home Improvement","Toys and Games","Video Games and Gaming Accessories","Video Game Consoles","Watches","Everything Else"
+    ],default:"Everything Else"},
+    {id:"cost",label:"Product cost",prefix:"$"},
+    {id:"fba",label:"FBA fulfillment fee per unit",prefix:"$",tip:"Enter the per-unit fee from Amazon's Revenue Calculator."},
+    {id:"storage",label:"Storage, inbound and other FBA fees per unit",prefix:"$"},
+    {id:"planFee",label:"Selling plan fee allocated per unit (US Individual default)",prefix:"$",value:0.99,tip:"Individual plan: $0.99 per item. For Professional, divide the monthly subscription by expected units sold."},
+    {id:"ads",label:"Advertising cost per unit",prefix:"$"},
+    {id:"other",label:"Other costs per unit",prefix:"$"}
+  ], compute:v=>{
+    const categoryFees=amazonCategoryFees(v.price,v.category);
+    const referralFee=categoryFees.referral+categoryFees.closing;
+    const fixedCosts=v.cost+v.fba+v.storage+v.planFee+v.ads+v.other;
+    const profit=v.price-fixedCosts-referralFee;
     const margin=v.price>0?profit/v.price*100:NaN, roi=v.cost>0?profit/v.cost*100:NaN;
-    return [{label:"Net Profit",value:money(profit,v.currency),main:true,neg:profit<0},{label:"Profit Margin",value:pct(margin),neg:margin<0},{label:"ROI",value:pct(roi),neg:roi<0},{label:"Referral Fee",value:money(referral,v.currency)},{label:"Total Costs",value:money(v.cost+v.fba+referral+v.ads+v.other,v.currency)},{label:"Break-Even Price",value:money((v.cost+v.fba+v.ads+v.other+v.feeFixed)/(1-v.feePct/100),v.currency)}];
+    const breakEven=solveBreakEvenPrice(fixedCosts,price=>{
+      const fees=amazonCategoryFees(price,v.category);
+      return fees.referral+fees.closing;
+    });
+    return [
+      {label:"Net Profit",value:money(profit,v.currency),main:true,neg:profit<0},
+      {label:"Profit Margin",value:pct(margin),neg:margin<0},
+      {label:"ROI",value:pct(roi),neg:roi<0},
+      {label:"Referral Fee",value:money(categoryFees.referral,v.currency)},
+      {label:"Media Closing Fee",value:money(categoryFees.closing,v.currency)},
+      {label:"FBA and Storage Fees",value:money(v.fba+v.storage,v.currency)},
+      {label:"Selling Plan Allocation",value:money(v.planFee,v.currency)},
+      {label:"Total Costs",value:money(fixedCosts+referralFee,v.currency)},
+      {label:"Break-Even Price",value:money(breakEven,v.currency)}
+    ];
+  }},
+  "shopify-profit-calculator": { cat:"Shopify", title:"Shopify Profit Calculator", desc:"Estimate Shopify profit after payment processing, any third-party transaction charge, plan costs and fulfillment.", fields:[
+    {id:"price",label:"Order revenue (including shipping)",prefix:"$"},
+    {id:"cost",label:"Product cost",prefix:"$"},
+    {id:"fulfillment",label:"Shipping and fulfillment cost",prefix:"$"},
+    {id:"marketing",label:"Marketing cost per order",prefix:"$"},
+    {id:"planAllocation",label:"Shopify plan cost allocated per order",prefix:"$",tip:"Divide your monthly plan price by orders per month and enter the per-order amount."},
+    {id:"thirdPartyRate",label:"Third-party payment transaction fee (%)",suffix:"%",tip:"Enter 0 when not applicable, such as when using Shopify Payments."},
+    {id:"thirdPartyFixed",label:"Third-party payment fixed fee per order",prefix:"$"},
+    {id:"other",label:"Other costs per order",prefix:"$"}
+  ], feeKey:"shopify", feeGroupLabel:"Shopify Payments processing fee", feeRateLabel:"Payment processing rate (%)", feeFixedLabel:"Payment processing fixed fee per order", feeInstruction:"The US preset is an example. Payment rates depend on country, plan and payment method; enter your current rate.", compute:v=>{
+    const processingFee=v.price*v.feePct/100+v.feeFixed;
+    const thirdPartyFee=v.price*v.thirdPartyRate/100+v.thirdPartyFixed;
+    const totalFees=processingFee+thirdPartyFee;
+    const fixedCosts=v.cost+v.fulfillment+v.marketing+v.planAllocation+v.other+v.feeFixed+v.thirdPartyFixed;
+    const variableFees=price=>price*(v.feePct+v.thirdPartyRate)/100;
+    const profit=v.price-v.cost-v.fulfillment-v.marketing-v.planAllocation-v.other-totalFees;
+    const margin=v.price>0?profit/v.price*100:NaN, roi=v.cost>0?profit/v.cost*100:NaN;
+    return [
+      {label:"Net Profit",value:money(profit,v.currency),main:true,neg:profit<0},
+      {label:"Profit Margin",value:pct(margin),neg:margin<0},
+      {label:"ROI",value:pct(roi),neg:roi<0},
+      {label:"Shopify Payments Fee",value:money(processingFee,v.currency)},
+      {label:"Third-Party Transaction Fee",value:money(thirdPartyFee,v.currency)},
+      {label:"Plan Cost Allocation",value:money(v.planAllocation,v.currency)},
+      {label:"Total Fees",value:money(totalFees,v.currency)},
+      {label:"Break-Even Price",value:money(solveBreakEvenPrice(fixedCosts,variableFees),v.currency)}
+    ];
+  }},
+  "etsy-profit-calculator": { cat:"Etsy", title:"Etsy US Profit Calculator", desc:"Estimate Etsy US profit after transaction, payment processing, listing, Offsite Ads and currency conversion fees.", fields:[
+    {id:"price",label:"Order total before sales tax (item, shipping and gift wrap)",prefix:"$",tip:"Etsy's transaction fee applies to the item, buyer-paid shipping and gift wrap."},
+    {id:"salesTax",label:"Sales tax processed by Etsy",prefix:"$",tip:"Payment processing may include applicable sales tax; this amount is excluded from your revenue."},
+    {id:"cost",label:"Product cost",prefix:"$"},
+    {id:"shipping",label:"Shipping and fulfillment cost",prefix:"$"},
+    {id:"listingFee",label:"Listing and renewal fees allocated to this order",prefix:"$",value:0.20,tip:"US default is $0.20 per listing; increase for multi-quantity renewals or multiple listings."},
+    {id:"transactionRate",label:"Etsy transaction fee rate",suffix:"%",value:6.5,tip:"US reference rate; transaction fee applies to item, shipping and gift wrap."},
+    {id:"paymentRate",label:"Etsy Payments processing rate",suffix:"%",value:3,tip:"US reference rate; varies by seller country and includes applicable processed tax."},
+    {id:"paymentFixed",label:"Etsy Payments fixed processing fee",prefix:"$",value:0.25,tip:"US reference amount; varies by seller country."},
+    {id:"offsiteAdRate",label:"Offsite Ads fee rate (if this order is attributed)",suffix:"%",tip:"Use the applicable 12% or 15% rate; the US fee is capped at $100 per order."},
+    {id:"currencyConversionRate",label:"Currency conversion fee rate (if applicable)",suffix:"%",value:0,tip:"Enter 2.5% only if your listing and payment account currencies differ."},
+    {id:"ads",label:"Other advertising cost per order",prefix:"$"},
+    {id:"other",label:"Other costs per order",prefix:"$"}
+  ], compute:v=>{
+    const transactionFee=v.price*v.transactionRate/100;
+    const paymentProcessingFee=(v.price+v.salesTax)*v.paymentRate/100+v.paymentFixed;
+    const offsiteFee=Math.min(v.price*v.offsiteAdRate/100,100);
+    const conversionFee=v.price*v.currencyConversionRate/100;
+    const totalFees=transactionFee+paymentProcessingFee+v.listingFee+offsiteFee+conversionFee;
+    const fixedCosts=v.cost+v.shipping+v.listingFee+v.ads+v.other+v.paymentFixed+v.salesTax*v.paymentRate/100;
+    const variableFees=price=>price*(v.transactionRate+v.paymentRate+v.currencyConversionRate)/100+Math.min(price*v.offsiteAdRate/100,100);
+    const profit=v.price-v.cost-v.shipping-v.listingFee-v.ads-v.other-transactionFee-paymentProcessingFee-offsiteFee-conversionFee;
+    const margin=v.price>0?profit/v.price*100:NaN, roi=v.cost>0?profit/v.cost*100:NaN;
+    return [
+      {label:"Net Profit",value:money(profit,v.currency),main:true,neg:profit<0},
+      {label:"Profit Margin",value:pct(margin),neg:margin<0},
+      {label:"ROI",value:pct(roi),neg:roi<0},
+      {label:"Transaction Fee",value:money(transactionFee,v.currency)},
+      {label:"Payment Processing Fee",value:money(paymentProcessingFee,v.currency)},
+      {label:"Listing Fees",value:money(v.listingFee,v.currency)},
+      {label:"Offsite Ads Fee",value:money(offsiteFee,v.currency)},
+      {label:"Currency Conversion Fee",value:money(conversionFee,v.currency)},
+      {label:"Total Fees",value:money(totalFees,v.currency)},
+      {label:"Break-Even Price",value:money(solveBreakEvenPrice(fixedCosts,variableFees),v.currency)}
+    ];
+  }},
+  "walmart-profit-calculator": { cat:"Walmart", title:"Walmart US Marketplace Profit Calculator", desc:"Estimate Walmart US profit using category referral rates and your seller-fulfilled or WFS costs.", fields:[
+    {id:"price",label:"Total sales price (including shipping)",prefix:"$",tip:"Walmart referral fees use total sales price, including shipping and handling."},
+    {id:"category",label:"Product category",type:"select",options:[
+      "Apparel & Accessories","Appliances - Compact","Appliances - Major","Automotive & Powersports","Baby Products","Base Power Tools","Beauty, Health & Personal Care","Books","Camera & Photo","Collectibles (approved sellers)","Consumer Electronics","Electronics Accessories","Home, Kitchen, Decor & Garden","Grocery","Indoor & Outdoor Furniture","Industrial & Scientific Supplies","Jewelry & Precious Metals","Luggage & Travel Accessories","Music","Musical Instruments","Office Products","Printer Cartridges","Outdoor Power Tools","Outdoors Products and Sports","Optics, Trail Monitors & Night Vision","Personal Computers","Pet Supplies","Plumbing, Heating, Cooling & Ventilation","Shoes, Handbags, Backpacks & Sunglasses","Software & Computer Video Games","Tires & Wheels","Tools & Home Improvement","Toys & Games","Video & DVD","Video Game Consoles","Watches","Everything Else"
+    ],default:"Everything Else"},
+    {id:"cost",label:"Product cost",prefix:"$"},
+    {id:"fulfillmentMethod",label:"Fulfillment method",type:"select",options:["Seller fulfilled","Walmart Fulfillment Services (WFS)"],default:"Seller fulfilled"},
+    {id:"fulfillment",label:"Outbound shipping or WFS fulfillment fee per unit",prefix:"$"},
+    {id:"storage",label:"WFS storage and other fulfillment fees per unit",prefix:"$"},
+    {id:"ads",label:"Advertising cost per unit",prefix:"$"},
+    {id:"other",label:"Other costs per unit",prefix:"$"}
+  ], compute:v=>{
+    const referralFee=walmartReferralFee(v.price,v.category);
+    const fixedCosts=v.cost+v.fulfillment+v.storage+v.ads+v.other;
+    const profit=v.price-fixedCosts-referralFee;
+    const margin=v.price>0?profit/v.price*100:NaN, roi=v.cost>0?profit/v.cost*100:NaN;
+    return [
+      {label:"Net Profit",value:money(profit,"USD"),main:true,neg:profit<0},
+      {label:"Profit Margin",value:pct(margin),neg:margin<0},
+      {label:"ROI",value:pct(roi),neg:roi<0},
+      {label:"Category Referral Fee",value:money(referralFee,"USD")},
+      {label:v.fulfillmentMethod==="Walmart Fulfillment Services (WFS)"?"WFS Fulfillment Fee":"Seller Shipping Cost",value:money(v.fulfillment,"USD")},
+      {label:"WFS Storage & Other Fulfillment",value:money(v.storage,"USD")},
+      {label:"Total Costs",value:money(fixedCosts+referralFee,"USD")},
+      {label:"Break-Even Price",value:money(solveBreakEvenPrice(fixedCosts,price=>walmartReferralFee(price,v.category)),"USD")}
+    ];
   }},
   "amazon-acos-calculator": { cat:"Amazon", title:"Amazon ACoS Calculator", desc:"Measure your Advertising Cost of Sales.", fields:[
     {id:"adspend",label:"Ad Spend",prefix:"$"},
@@ -1243,7 +1487,7 @@ function pageHome(){
         <a href="/calculators" class="btn btn-outline">Explore All Tools</a>
       </div>
       <div class="stat-hero">
-        <div class="proof-item"><b data-count="12">0</b><span>Premium tools</span></div>
+        <div class="proof-item"><b data-count="${Object.keys(TOOLS).length}">0</b><span>Free calculators</span></div>
         <div class="proof-item"><b data-count="5">0</b><span>Marketplaces</span></div>
         <div class="proof-item"><b data-count="100">0</b><span>% Free core tools</span></div>
       </div>
@@ -1712,16 +1956,24 @@ function pageMethodology(){
     <h1 style="margin-bottom:20px">Our Calculation Methodology</h1>
     <div class="content-block">
       <p>Every SellerMargin tool follows the same transparent pipeline:</p>
-      <h2>1. Inputs</h2><p>You provide product cost, selling price, shipping, packaging, advertising, returns allowance and other expenses. All inputs stay in your browser.</p>
-      <h2>2. Fee Application</h2><p>Marketplace fees are applied from our centralized fee database — never hard-coded in individual calculators. This means when a marketplace updates its fees, we update one source and every calculator reflects it.</p>
+        <h2>1. Inputs</h2><p>You provide product cost, selling price, shipping, advertising, platform fees and other expenses. Inputs are processed in your browser.</p>
+        <h2>2. Fee Application</h2><p>Dedicated calculators apply marketplace-specific fee rules with US reference defaults where available. Category, country, plan and payment-provider rates can differ; editable fee fields let you use the current rate for your account. Rates are not live quotes.</p>
       <h2>3. Core Formulas</h2>
       <div class="formula">Net Profit = Revenue − All Costs − All Fees</div>
       <div class="formula">Profit Margin = Net Profit ÷ Revenue × 100</div>
       <div class="formula">ROI = Net Profit ÷ Product Cost × 100</div>
-      <div class="formula">Break-Even Price = Total Non-Percentage Costs ÷ (1 − Total Fee %)</div>
+      <div class="formula">Break-Even Price = Total Non-Percentage Costs ÷ (1 − Total Fee %) for a single-rate fee</div>
       <div class="formula">Break-Even ROAS = 1 ÷ Pre-Ad Profit Margin</div>
-      <h2>4. Rounding</h2><p>Currency results are rounded to two decimal places using standard half-up rounding. Percentages display one decimal place; calculations use full precision before display.</p>
-      <h2>5. Testing</h2><p>Every calculator ships with automated tests covering fee math, percentages, fixed fees, profit, margin, ROI, ROAS, break-even and rounding — each verified against hand-computed examples.</p>
+      <p>Minimum fees and category price tiers use the selected fee schedule when solving for break-even rather than assuming one flat percentage.</p>
+        <h2>4. Marketplace-Specific Models</h2>
+        <ul>
+          <li><strong>Amazon:</strong> category referral rate with minimum fee, FBA and storage costs, selling-plan allocation, ads and other costs.</li>
+          <li><strong>Shopify:</strong> payment processing, any third-party transaction charge, allocated subscription cost, fulfillment and marketing.</li>
+          <li><strong>Etsy:</strong> transaction and payment-processing rates, listing fees, attributed Offsite Ads and optional currency conversion.</li>
+          <li><strong>Walmart:</strong> category- and price-specific referral fee tiers, seller shipping or WFS fulfillment, storage and other costs.</li>
+        </ul>
+        <h2>5. Rounding</h2><p>Currency results are rounded to two decimal places for display. Percentages display one decimal place; calculations use full precision before display.</p>
+        <h2>6. Fee Verification</h2><p>Reference rates and fee terms can change. Confirm the current category, country and plan details with the official marketplace fee pages before making pricing decisions.</p>
     </div></div></div></section>`;
 }
 function pageFeeData(){
@@ -1769,13 +2021,35 @@ const toolContent = {
     <p>Selling an item for $49.99 that costs you $18.00, with $5.00 shipping and $3.00 in promoted-listing costs: eBay fees are $49.99 × 13.25% + $0.30 = $6.92. Net profit = $49.99 − $18 − $5 − $6.92 − $3 = $17.07 (34.1% margin).</p>
     <h2>How advertising changes profit on eBay</h2>
     <p>Promoted Listings Advanced charges per click, while standard Promoted Listings take an ad-rate percentage of the sale. Both reduce net profit — model them in the Advertising Cost field before you commit to a price.</p>`,
-  "amazon-fba-profit-calculator": `<h2>What is an Amazon FBA profit calculator?</h2>
-    <p>This calculator estimates profit for products fulfilled by Amazon: it deducts your product cost, Amazon's referral fee (typically 15%), FBA fulfillment fees, advertising and other expenses from your selling price.</p>
+  "amazon-fba-profit-calculator": `<h2>How Amazon FBA profit is calculated</h2>
+    <p>The estimate uses your total selling price, category-specific referral percentage and minimum fee, FBA fulfillment and storage costs, selling-plan allocation, advertising and other costs. Amazon's referral rate and minimum vary by product category; use the current Revenue Calculator or fee preview for your ASIN.</p>
     <h2>Amazon FBA profit formula</h2>
-    <div class="formula">Net Profit = Price − Product Cost − FBA Fee − (Price × Referral %) − Ads − Other</div>
-    <p>Amazon's referral fee varies by category (most are 15%, some as low as 8% or as high as 45%). FBA fulfillment fees depend on size and weight tier. Enter your actual FBA fee from Amazon's fee preview for accuracy.</p>
-    <h2>How ACoS affects Amazon profit</h2>
-    <p>Amazon PPC can consume 10–40% of revenue in competitive categories. If your pre-ad margin is 25%, your break-even ACoS is 40% — spend beyond that and every ad-attributed sale loses money. Use our ACoS and Break-Even ACoS tools to stay on the right side of that line.</p>`,
+    <div class="formula">Referral Fee = max(Selling Price × Category Rate, Minimum Referral Fee)</div>
+    <div class="formula">Net Profit = Price − Product Cost − Referral Fee − FBA/Storage Costs − Plan Allocation − Ads − Other</div>
+    <p>FBA fulfillment costs are based on product size and shipping weight. For Individual plans, allocate the per-item selling fee; for Professional plans, divide the monthly subscription by expected units sold. Enter the actual per-unit amounts for your account.</p>
+    <h2>Amazon fee sources</h2>
+    <p>Use Amazon's <a href="https://sell.amazon.com/pricing" target="_blank" rel="noopener noreferrer">selling fee schedule</a> for referral rates and the <a href="https://sellercentral.amazon.com/revcalpublic" target="_blank" rel="noopener noreferrer">Revenue Calculator</a> for FBA-versus-merchant fulfillment estimates.</p>`,
+  "shopify-profit-calculator": `<h2>How Shopify profit is calculated</h2>
+    <p>Shopify profit includes payment processing, any third-party transaction charge, the per-order share of your Shopify subscription, product cost, shipping or fulfillment, marketing and other expenses. The rate control starts with a US example; use your current plan and payment-provider rates.</p>
+    <h2>Shopify profit formula</h2>
+    <div class="formula">Net Profit = Order Revenue − Product Cost − Fulfillment − Marketing − Shopify Payments Fee − Third-Party Fee − Plan Allocation − Other</div>
+    <p>Shopify Payments processing is calculated from order revenue and the selected percentage and fixed fee. Add a third-party transaction fee only when it applies to your payment setup. Allocate a monthly plan by dividing it across the orders in that month.</p>
+    <h2>Shopify fee source</h2>
+    <p>Rates vary by country, plan and payment method. Check <a href="https://www.shopify.com/pricing" target="_blank" rel="noopener noreferrer">Shopify pricing</a> and your store's billing and payment settings.</p>`,
+  "etsy-profit-calculator": `<h2>How Etsy profit is calculated</h2>
+    <p>The estimate combines Etsy's transaction and payment-processing rate, payment processing's fixed amount, your listing or renewal fees, Offsite Ads charges when attributed, currency conversion if applicable, product and shipping costs, and advertising.</p>
+    <h2>Etsy profit formula</h2>
+    <div class="formula">Net Profit = Order Revenue − Product Cost − Shipping − Transaction/Processing Fees − Listing Fees − Offsite Ads − Currency Conversion − Other</div>
+    <p>Etsy's transaction fee is 6.5% of the item, shipping and gift-wrap total. Payment processing rates and fixed charges vary by country and may also apply to tax. The US preset combines the common 6.5% transaction and 3% processing rates; update the controls to match your shop.</p>
+    <h2>Etsy fee source</h2>
+    <p>Enter the listing fees and any attributed advertising or currency charges for the order. See Etsy's <a href="https://www.etsy.com/legal/fees/" target="_blank" rel="noopener noreferrer">Fees &amp; Payments Policy</a> and <a href="https://help.etsy.com/hc/en-us/articles/360035902374-What-are-the-fees-and-taxes-for-selling-on-Etsy" target="_blank" rel="noopener noreferrer">fee basics</a>.</p>`,
+  "walmart-profit-calculator": `<h2>How Walmart Marketplace profit is calculated</h2>
+    <p>The calculator selects Walmart's US referral fee from the product category and total sales price, then subtracts product cost, fulfillment, storage, advertising and other expenses. Total sales price includes shipping and handling. WFS fees depend on the item's shipping weight and dimensions, so enter your actual WFS estimate.</p>
+    <h2>Walmart profit formula</h2>
+    <div class="formula">Net Profit = Total Sales Price − Product Cost − Category Referral Fee − Fulfillment/WFS − Storage − Ads − Other</div>
+    <p>Threshold categories use Walmart's applicable tier or price-band rule. Break-even price is solved using the same category schedule, including its thresholds.</p>
+    <h2>Walmart fee source</h2>
+    <p>Rates and WFS costs can change. Verify the selected category and fees against Walmart's current <a href="https://marketplace.walmart.com/pricing/" target="_blank" rel="noopener noreferrer">Marketplace pricing</a> and <a href="https://marketplace.walmart.com/walmart-fulfillment-services-pricing/" target="_blank" rel="noopener noreferrer">WFS fee estimator</a>.</p>`,
   "break-even-roas-calculator": `<h2>What is break-even ROAS?</h2>
     <p>Break-even ROAS is the return on ad spend at which your advertising neither profits nor loses money. Below it, you're paying for revenue that costs more than it earns.</p>
     <h2>Break-even ROAS formula</h2>
