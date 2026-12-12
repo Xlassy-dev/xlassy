@@ -1190,7 +1190,7 @@ function computeItEbay(v){
   const percentage=professional&&v.category==="Tires and wheels"&&salePerOrder>500?2:fvfRate;
   const promoRate=v.promo==="80% off FVF"?0.2:v.promo==="50% off FVF"?0.5:1;
   const effectiveFvfRate=sale>0?finalValueFee/sale*100:v.promo==="Max €3 FVF"?0:percentage*promoRate;
-  const percentageText=(effectiveFvfRate+adRate).toFixed(2).replace(".",",")+"% + "+internationalRate.toFixed(2).replace(".",",")+"% + "+money(0.35,"EUR");
+  const percentageText=effectiveFvfRate.toFixed(2).replace(".",",")+"% + "+(internationalRate+adRate).toFixed(2).replace(".",",")+"% + "+money(0.35,"EUR");
   return [
     {label:"eBay commission",value:money(ebayFee,"EUR")},
     {label:"Percentage of cost",value:percentageText+" (includes 22% VAT)"},
