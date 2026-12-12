@@ -101,6 +101,7 @@ header.scrolled{background:color-mix(in srgb,var(--bg) 94%,transparent);box-shad
 .ebay-fields-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end}
 .ebay-fields-grid .field{margin-bottom:0}
 .tool-layout-ebay{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:48px;align-items:start}
+.uk-ebay-calculator{max-width:900px;margin:0 auto}
 .ebay-guide{margin:64px auto 0}
 .content-block.ebay-guide{max-width:900px}
 .ebay-guide h2{font-size:1.55rem;margin:42px 0 14px}
@@ -1141,7 +1142,7 @@ const ukWorldwideTool=TOOLS["ebay-profit-calculator"];
 TOOLS["ebay-profit-calculator"]={
   ...ukWorldwideTool,
   title:"UK eBay Fee Calculator",
-  desc:"Calculate UK eBay fees and profit with seller, category, promotion, VAT and international-sale inputs.",
+desc:"Calculate final value fees and profit when selling on eBay.co.uk.",
   ebayUK:true,
   ebayMarket:true,
   ebayMarketCode:"GB",
@@ -1333,8 +1334,13 @@ function pageTool(slug){
     ? `<h2>${ebayMarket.name} selling fees</h2><p>This calculator estimates the marketplace fees represented by its seller, category and sale inputs.</p><p>${ebayMarket.reviewed}. Some seller-specific exceptions may not be represented. eBay changes fees and eligibility by marketplace; use the official fee link above to confirm the current amount before listing.</p><div class="formula">Net Profit = Item Price + Shipping Charged − Item Cost − Shipping Cost − eBay Fees − Other Expenses</div>`
     : toolContent[slug] || "";
   return `<section class="tool-page"><div class="container">
-    <div class="breadcrumb"><a href="/">Home</a> / <a href="/calculators">Calculators</a> / <span>${t.title}</span></div>
-    <div class="${t.ebayUK||t.ebayMarket?"tool-layout-ebay":"two-col"}" style="align-items:start">
+    ${isUkEbay?"":`<div class="breadcrumb"><a href="/">Home</a> / <a href="/calculators">Calculators</a> / <span>${t.title}</span></div>`}
+    ${isUkEbay?`<div class="uk-ebay-calculator">
+        <h1 style="font-size:clamp(1.8rem,4vw,2.5rem);margin-bottom:12px">${t.title}</h1>
+        <p style="margin-bottom:24px;font-size:1.05rem">${t.desc}</p>
+        <div id="toolCalc"></div>
+        ${extra}
+      </div>`:`<div class="${t.ebayUK||t.ebayMarket?"tool-layout-ebay":"two-col"}" style="align-items:start">
       <div>
         <h1 style="font-size:clamp(1.8rem,4vw,2.5rem);margin-bottom:12px">${t.title}</h1>
         <p style="margin-bottom:24px;font-size:1.05rem">${t.desc}</p>
@@ -1344,13 +1350,13 @@ function pageTool(slug){
       <div class="content-block">
         ${content}
         <div class="ad-slot" style="margin:32px 0">Advertisement</div>
-        ${isUkEbay?"":`<h2>Frequently Asked Questions</h2>
+        <h2>Frequently Asked Questions</h2>
         <div id="toolFaq">${miniFaq(t)}</div>
         <h2>Related Tools</h2>
         <ul>${relatedTools(slug).map(r=>`<li><a href="/calculator/${r.slug}" style="color:var(--accent)">${r.title}</a></li>`).join("")}</ul>
-        <a href="/compare" class="btn btn-outline" style="margin-top:16px">Compare All Marketplaces →</a>`}
+        <a href="/compare" class="btn btn-outline" style="margin-top:16px">Compare All Marketplaces →</a>
       </div>
-    </div>
+    </div>`}
     ${isUkEbay?ukEbayGuide():""}
   </div></section>`;
 }
@@ -1374,88 +1380,117 @@ function miniFaq(t){
   return generic.map(f=>faqItem(f.q,f.a)).join("");
 }
 function ukEbayGuide(){
+  const privateRows=[
+    ["Clothing, Shoes & Accessories","Trainers","12.8% on the portion up to £100; 5% above £100"],
+    ["Everything else","","12.8% on the portion up to £5,000; 3% above £5,000"],
+    ["Other categories","","12.8% on the portion up to £5,000; 3% above £5,000"]
+  ];
   const businessRows=[
-    ["Art & NFTs","NFT listings may use a distinct rate; other listings depend on category."],
-    ["Cameras & Photography","Some camera subcategories use a lower rate up to a price threshold, then a lower marginal rate above it."],
-    ["Clothing, Shoes & Accessories","Rates vary by subcategory; trainer listings may have separate price bands."],
-    ["Computers, Tablets & Networking","Some subcategories use a reduced rate up to a threshold, then a lower rate above it."],
-    ["Home, Furniture & DIY","Rates and price bands vary across appliances, tools, furniture and other subcategories."],
-    ["Jewellery & Watches","Watch listings and other items can have different rates and thresholds."],
-    ["Mobile Phones & Communication","Phone and accessory subcategories can have different rates and price bands."],
-    ["Other categories","The applicable percentage depends on the listing category and seller account."]
+    ["Art","Art NFTs: 5%; other Art: 10.9%"],
+    ["Cameras & Photography","Selected camera categories: 6.9% up to £1,000, then 3%; other items: 9.9%"],
+    ["Clothing, Shoes & Accessories","Baby items: 10.9%; eligible trainers: 11.9% under £100 and 5% above; other items: 9.9%"],
+    ["Collectables","Selected NFT categories and other items: 10.9%"],
+    ["Computers, Tablets & Networking","Selected categories: 6.9% up to £1,000, then 3%; other items: 9.9%"],
+    ["Films & TV","Film NFTs: 5%; other items: 9.9%"],
+    ["Garden & Patio","10.9%"],
+    ["Health & Beauty","Hair extensions: 11.9%; electronic smoking items: 12.9%; other items: 10.9%"],
+    ["Home, Furniture & DIY","Appliances/tools: 6.9% up to £400, then 3%; other subcategories have separate thresholds and rates"],
+    ["Jewellery & Watches","Watches: 12.9% up to £750, then 2%; other items: 14.9% up to £1,000, then 4%"],
+    ["Mobile Phones & Communication","Selected phones: 6.9% up to £400, then 2%; other items: 9.9%"],
+    ["Music & Musical Instruments","Music NFTs: 5%; Music: 9.9%; musical instruments: 10.9%"],
+    ["Sound & Vision","Selected products: 6.9% up to £1,000, then 3%; other items: 9.9%"],
+    ["Sports Memorabilia","Trading card NFTs: 5%; other items: 10.9%"],
+    ["Toys & Games","Selected NFTs: 5%; tents: 10.9% up to £250, then 7.9%; other items: 10.9%"],
+    ["Vehicle Parts & Accessories","Selected items: 6.9% up to £400, then 3%; tyres: 7.9% up to £250, then 3%; other items: 8.9%"],
+    ["Video Games & Consoles","Consoles: 6.9% up to £400, then 2%; other items: 9.9%"],
+    ["Other categories","Rates vary; the reference lists examples from 7.9% to 12.9%, with some transaction charges."]
+  ];
+  const privatePromos=[
+    ["80% off variable Final Value Fees","Discount applies to the eligible variable fee only; other order-level charges may remain."],
+    ["50% off variable Final Value Fees","Discount applies to the eligible variable fee only; check the offer terms."],
+    ["Max £3 variable Final Value Fees","Caps the eligible variable fee; confirm which additional charges are excluded."],
+    ["2% variable Final Value Fees","The reference describes this offer for eligible sales of £30 or more."]
   ];
   const internationalRows=[
     ["Private seller","Eurozone & Northern Europe","3%"],
-    ["Private seller","United States, Canada & other destinations","3%"],
+    ["Private seller","United States & Canada","3%"],
+    ["Private seller","All other destinations","3%"],
     ["Business seller","Eurozone & Northern Europe","0.5%"],
     ["Business seller","United States & Canada","1.8%"],
-    ["Business seller","Other destinations","2.0%"]
+    ["Business seller","All other destinations","2.0%"]
   ];
   const faqs=[
-    {q:"Are UK private sellers charged eBay fees?",a:"eBay's UK private-selling policy can make eligible domestic listings free to sell, but exclusions and account-specific terms apply. This calculator uses the UK-resident private-seller setting for its estimate. Check eBay's current private seller terms before relying on a result."},
-    {q:"Why do business seller fees differ by category?",a:"Business final value fee rates can depend on the listing category, subcategory, sale value and seller account. The table above summarizes the kinds of category distinctions shown in the reference schedule; it is not a complete live rate card."},
-    {q:"Does the calculator include VAT?",a:"The calculator has VAT inputs for business sellers. Your VAT treatment depends on registration status and the transaction; confirm the correct treatment with HMRC or a qualified adviser."},
-    {q:"What is the international selling fee?",a:"The reference schedule lists an additional percentage for some cross-border sales. The rate varies by seller type and the buyer's destination, and the table above is provided as a guide only."},
-    {q:"Are promoted listing and charity charges included?",a:"Yes. Enter the promoted ad rate and charity donation percentage to estimate those costs. eBay's eligibility, charging rules and donation options may vary by listing and account."},
-    {q:"How often are eBay's fees updated?",a:"eBay can change rates, thresholds and eligibility at any time. Use the official fee pages linked here and the fee preview in your seller account for the latest amount."}
+    {q:"How much are eBay fees in the UK?",a:"Fees depend on seller type, listing category, transaction amount and buyer location. The reference fee schedule is dated 30 July 2026 and some of its private-seller information may be outdated; check the current eBay fee page and your listing's fee preview."},
+    {q:"What percentage does eBay take?",a:"There is no single rate for every sale. Business rates vary by category, while qualifying private seller listings may have different current fee treatment. Use the category table as a dated guide, not a live quote."},
+    {q:"How are final value fees calculated?",a:"The reference describes fees based on the total sale amount, with category-specific rates, thresholds and possible per-order charges. The exact fee depends on the terms that apply to your account and listing."},
+    {q:"Are private and business seller fees the same?",a:"No. Seller type and category can change which fees apply. Private seller eligibility has also changed over time, so confirm current UK policy before listing."},
+    {q:"Can international sales have extra fees?",a:"Yes. The reference schedule lists an international fee based on seller type and the buyer's destination. Currency conversion may also be charged when eBay converts a payout."},
+    {q:"Where can I confirm the current fee?",a:"Check eBay's official private or business seller fee pages and the fee preview shown when creating or editing your listing."}
   ];
   return `<article class="ebay-guide content-block" aria-label="UK eBay fee information">
-    <h2>UK eBay Fees: An Overview</h2>
-    <p>eBay fees in the United Kingdom depend on whether you sell privately or as a business, what category your listing is in, and whether the sale is international. This guide follows the section structure of the linked UK fee reference while highlighting that published rates and eligibility can change.</p>
-    <div class="guide-note"><strong>Check before listing:</strong> The linked reference schedule is dated 30 July 2026 and some of its private-seller statements conflict with newer UK selling policies. Treat example rates as indicative, and confirm the current amount using eBay's official fee pages and your account's fee preview.</div>
-
-    <h2>eBay Final Value Fees</h2>
-    <p>Final value fees are generally based on the total amount paid by the buyer. Business seller rates vary by category and may include fixed per-order charges. Private sellers should check the current UK eligibility rules; qualifying domestic listings may be covered by eBay's free private selling policy.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Seller type</th><th>What to check</th><th>Calculator notes</th></tr></thead>
-      <tbody>
-        <tr><td><strong>Private</strong></td><td>Eligibility for free selling, destination, and any excluded categories or services.</td><td>The UK-resident private seller option estimates no domestic final value fee for eligible sales.</td></tr>
-        <tr><td><strong>Business</strong></td><td>Category-specific percentage, order fee, seller status and VAT treatment.</td><td>Select the seller type and category, then enter VAT and sale details where applicable.</td></tr>
-      </tbody>
-    </table></div>
-
-    <h3>Business seller category examples</h3>
-    <p>Business fee schedules can have category-specific rates, subcategory exceptions and price thresholds. These examples describe the kinds of distinctions in the linked reference; use eBay's current category schedule for exact percentages.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Main category</th><th>Examples of category-specific rules</th></tr></thead>
-      <tbody>${businessRows.map(row=>`<tr><td><strong>${row[0]}</strong></td><td>${row[1]}</td></tr>`).join("")}</tbody>
-    </table></div>
-    <p>Business sellers registered for VAT should account for VAT on their sales and applicable fees according to their own tax status. The calculator's VAT estimate is not tax advice.</p>
-
-    <h2>Promotions and Fee Discounts</h2>
-    <p>Some eligible sellers may receive a promotion that reduces the variable final value fee. Promotions can be account-specific and may exclude fixed order charges or other fees.</p>
+    <h2>Other Calculators</h2>
     <ul>
-      <li>Percentage discounts apply only to the fee components and qualifying listings named in the promotion terms.</li>
-      <li>A maximum-fee offer caps only the components described in its terms; other charges may still apply.</li>
-      <li>Enter the matching promotion in the calculator only if it is active for your listing.</li>
+      <li><a href="/calculator/ebay-profit-calculator">Worldwide eBay calculator</a></li>
+      <li><a href="/calculator/ebay-us-fee-calculator">US eBay calculator</a></li>
+      <li><a href="/calculator/ebay-ca-fee-calculator">Canada eBay calculator</a></li>
+      <li><a href="/calculator/ebay-au-fee-calculator">Australia eBay calculator</a></li>
+      <li><a href="/calculator/ebay-de-fee-calculator">Germany eBay calculator</a></li>
+      <li><a href="/calculator/ebay-fr-fee-calculator">France eBay calculator</a></li>
+      <li><a href="/calculator/ebay-it-fee-calculator">Italy eBay calculator</a></li>
     </ul>
 
-    <h2>International Selling Fees</h2>
-    <p>Cross-border orders may have an additional fee based on the buyer's registered address. The rates below are the reference schedule's examples, not a guarantee of the current rate.</p>
+    <h2>United Kingdom eBay Fees Structure</h2>
+    <p>UK eBay fees can depend on whether you sell privately or as a business, the listing category, the transaction amount and the buyer's location. eBay may also charge for optional promotion services or currency conversion.</p>
+    <p><strong>Reference schedule: 30 July 2026.</strong> The linked schedule contains private-seller statements that may not reflect newer UK policies. Treat the rates below as a snapshot of that reference and verify current charges with eBay before listing.</p>
+
+    <h2>eBay Final Value Fees (Managed Payments)</h2>
+    <p>Final value fees are calculated from the sale under the terms and category that apply to the seller. The reference describes eBay-managed payment processing and a per-order charge for some sales. Business rates vary by category. VAT may also apply to business sellers' fees.</p>
+    <h3>Private Sellers</h3>
+    <p>The reference's private seller table lists these rates. UK private seller fees and eligibility have since changed in some cases, so confirm the current policy for your account.</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Seller type</th><th>Buyer destination</th><th>Reference rate</th></tr></thead>
+      <thead><tr><th>Main category</th><th>Subcategory</th><th>Reference final value fee</th></tr></thead>
+      <tbody>${privateRows.map(row=>`<tr><td>${row[0]}</td><td>${row[1]||"—"}</td><td>${row[2]}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p>The linked schedule also lists a 30p order transaction charge. Promotions below may alter eligible variable fees; they do not necessarily remove other charges.</p>
+    <h3>80% off variable Final Value Fees</h3>
+    <p>This offer reduces the eligible variable final value fee. Fixed order-level and other charges may remain; check the specific offer terms.</p>
+    <h3>50% off variable Final Value Fees</h3>
+    <p>This offer applies to the eligible variable fee only. Confirm the qualifying listings and excluded charges in your promotion terms.</p>
+    <h3>Max £3 variable Final Value Fees</h3>
+    <p>The reference describes a cap on eligible variable final value fees. Other charges may still apply, so check the offer conditions.</p>
+    <h3>2% variable Final Value Fees</h3>
+    <p>The reference describes this rate for qualifying sales of £30 or more. Check the promotion terms to confirm eligibility.</p>
+
+    <h3>Business Sellers</h3>
+    <p>The following category examples and thresholds are shown in the linked reference schedule. Exact rates may depend on the precise listing category and can change.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Main category</th><th>Reference category and fee examples</th></tr></thead>
+      <tbody>${businessRows.map(row=>`<tr><td><strong>${row[0]}</strong></td><td>${row[1]}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <h3>15% + 5p Final Value Fees on all sales</h3>
+    <p>The reference identifies this as a historical promotion that ran from 24 August 2020 to 31 December 2021. It has ended and is not presented as a current offer.</p>
+    <h3>5% + 30p Final Value Fees on all sales</h3>
+    <p>The reference describes this as an occasional promotion, with additional terms for qualifying sales above £250. Availability and conditions depend on the offer shown in your seller account.</p>
+    <h3>Age verification</h3>
+    <p>Some restricted listings may require an age-verification service. Check the current service price and eBay requirements before including this cost.</p>
+
+    <h3>International fee</h3>
+    <p>An additional fee may apply to international orders, depending on seller type and the buyer's registered address.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Seller type</th><th>Buyer region</th><th>Reference additional fee</th></tr></thead>
       <tbody>${internationalRows.map(row=>`<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td></tr>`).join("")}</tbody>
     </table></div>
 
-    <h3>Currency conversion</h3>
-    <p>If eBay converts a payout into another currency, a currency conversion charge may apply. The linked reference lists 2.5%; check the current rate for your account and transaction.</p>
+    <h3>Seller currency conversion charge</h3>
+    <p>If a sale on an international eBay site results in a payout conversion, the reference schedule lists a 2.5% seller currency conversion charge. Check the rate that applies to your account.</p>
 
-    <h2>Promoted Listings</h2>
-    <p>Promoted Listings can help increase listing visibility. Add your selected ad rate to the calculator to estimate the advertising charge. The amount and when it is charged depend on the promotion type and eBay's current terms.</p>
+    <h2>eBay Promoted Listings</h2>
+    <p>Promoted Listings can increase listing visibility. The advertising rate you select affects the fee; it is charged under the promotion type's terms. Enter your rate in the calculator to estimate its effect on profit.</p>
 
-    <h2>eBay for Charity</h2>
-    <p>Sellers may be able to donate part of a sale to an eligible charity through eBay for Charity. Add the donation percentage to estimate its effect on profit, and check eBay's current donation rules and eligible sale amount.</p>
+    <h2>eBay Charity</h2>
+    <p>Sellers may be able to donate part of a sale to an eligible charity through eBay for Charity. Add the donation percentage to the calculator and check the current eligibility and donation terms.</p>
 
-    <h2>Other Seller Calculators</h2>
-    <ul>
-      <li><a href="/calculator/ebay-profit-calculator">Worldwide eBay profit calculator</a></li>
-      <li><a href="/calculator/ebay-us-fee-calculator">US eBay fee calculator</a></li>
-      <li><a href="/calculator/ebay-ca-fee-calculator">Canada eBay fee calculator</a></li>
-      <li><a href="/calculator/ebay-au-fee-calculator">Australia eBay fee calculator</a></li>
-      <li><a href="/calculators">Browse all SellerMargin calculators</a></li>
-    </ul>
-
-    <h2>UK eBay Fees FAQs</h2>
+    <h2>FAQs</h2>
     <div id="toolFaq">${faqs.map(f=>faqItem(f.q,f.a)).join("")}</div>
     <p>For authoritative details, review <a href="https://www.ebay.co.uk/help/selling/fees-credits-invoices/fees-private-sellers?id=4364" target="_blank" rel="noopener noreferrer">eBay's private seller fees</a>, <a href="https://www.ebay.co.uk/help/selling/fees-credits-invoices/shop-selling-fees?id=4122" target="_blank" rel="noopener noreferrer">business seller fees</a>, and the <a href="${EBAY_MARKETS.GB.source}" target="_blank" rel="noopener noreferrer">UK fee reference schedule</a>.</p>
   </article>`;
