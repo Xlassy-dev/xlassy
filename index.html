@@ -101,6 +101,20 @@ header.scrolled{background:color-mix(in srgb,var(--bg) 94%,transparent);box-shad
 .ebay-fields-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end}
 .ebay-fields-grid .field{margin-bottom:0}
 .tool-layout-ebay{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:48px;align-items:start}
+.tool-layout-ebay.uk-ebay-single-column{display:block;max-width:980px;margin:0 auto}
+.uk-ebay-calc-card .cc-head{display:none}
+.uk-ebay-fields-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 22px;align-items:end}
+.uk-ebay-fields-grid .field{margin-bottom:0}
+.uk-ebay-fields-grid .uk-ebay-full-width{grid-column:2/span 2}
+.uk-ebay-hint{display:block;margin-top:3px;text-align:center;font-size:.68rem;line-height:1.25;font-style:italic;color:var(--muted)}
+.uk-ebay-results{text-align:center;margin:28px auto 16px}
+.uk-ebay-total-fee{font-size:1.25rem;font-weight:700;color:var(--muted)}
+.uk-ebay-total-fee strong{color:#DC2626}
+.uk-ebay-fee-details{margin:8px 0 18px;font-size:.88rem;line-height:1.55}
+.uk-ebay-profit{font-size:1.3rem;font-weight:700;color:var(--muted)}
+.uk-ebay-profit strong{color:#16a34a}
+.uk-ebay-margin{margin-top:5px;font-weight:600;color:var(--muted)}
+.uk-ebay-reset{background:#111!important;color:#fff!important;border-color:#111!important;min-width:150px}
 .uk-ebay-calculator{max-width:900px;margin:0 auto}
 .ebay-guide{margin:64px auto 0}
 .content-block.ebay-guide{max-width:900px}
@@ -113,7 +127,9 @@ header.scrolled{background:color-mix(in srgb,var(--bg) 94%,transparent);box-shad
 .ebay-guide .table-wrap table{min-width:560px}
 .ebay-guide .guide-note{margin:18px 0;padding:16px 18px;border-left:3px solid var(--accent);border-radius:8px;background:var(--card);color:var(--muted);font-size:.9rem}
 @media(max-width:880px){.tool-layout-ebay{grid-template-columns:1fr}}
+@media(max-width:700px){.uk-ebay-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.uk-ebay-fields-grid .uk-ebay-full-width{grid-column:1/-1}}
 @media(max-width:520px){.ebay-fields-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.uk-ebay-fields-grid{grid-template-columns:minmax(0,1fr)}}
 .mobile-menu{display:flex;position:absolute;top:100%;left:0;right:0;background:var(--card);border-bottom:1px solid var(--border);padding:0 24px;flex-direction:column;gap:4px;max-height:0;overflow-x:hidden;overflow-y:auto;opacity:0;visibility:hidden;pointer-events:none;transform:perspective(900px) rotateX(-12deg) translateY(-10px);transform-origin:top center;box-shadow:var(--shadow-lg);transition:max-height .34s ease,padding .25s ease,opacity .2s ease,transform .3s ease,visibility 0s linear .34s}
 .mobile-menu.open{max-height:calc(100vh - 68px);padding:14px 24px 18px;opacity:1;visibility:visible;pointer-events:auto;transform:perspective(900px) rotateX(0) translateY(0);transition:max-height .34s ease,padding .25s ease,opacity .2s ease,transform .3s ease,visibility 0s}
 .mobile-menu a{text-decoration:none;color:var(--text);font-weight:500;padding:12px 10px;border-bottom:1px solid var(--border);border-radius:8px;opacity:0;transform:perspective(700px) rotateX(-18deg) translateY(-7px);transform-origin:top center;transition:color .2s,background .2s,border-color .2s,opacity .2s ease,transform .25s ease}
@@ -845,12 +861,12 @@ function createEbayMarketTool(code){
 function buildCalculator(el, cfg){
   const ebayLayout=cfg.ebayMarket||cfg.ebayUK;
   el.innerHTML = `
-    <div class="calc-card">
-      <div class="cc-head"><h3>${cfg.title}</h3><span class="badge-live">Live</span></div>
+    <div class="calc-card ${cfg.ebayUK?"uk-ebay-calc-card":""}">
+      ${cfg.ebayUK?"":`<div class="cc-head"><h3>${cfg.title}</h3><span class="badge-live">Live</span></div>`}
     ${cfg.feeKey&&!ebayLayout?feeToolControls(cfg):""}
-    ${ebayLayout?'<div class="ebay-fields-grid">':""}
+    ${ebayLayout?`<div class="${cfg.ebayUK?"uk-ebay-fields-grid":"ebay-fields-grid"}">`:""}
       ${cfg.fields.map(f=>`
-        <div class="field" id="fld-${f.id}">
+        <div class="field${cfg.ebayUK&&f.fullWidth?" uk-ebay-full-width":""}" id="fld-${f.id}">
           <label>${f.label} ${f.tip?`<span class="tip" title="${f.tip}">?</span>`:""}</label>
         ${f.type==="select"
           ? `<select id="in-${f.id}"${cfg.ebayUK&&f.id==="country"?` onchange="changeEbayCountry('${cfg.id}')"`:""}>${(f.options||[]).map(o=>`<option value="${typeof o==="string"?o:o.value}"${(typeof o==="string"?f.default===o:f.default===o.value)?" selected":""}>${typeof o==="string"?o:o.label}</option>`).join("")}</select>`
@@ -858,14 +874,17 @@ function buildCalculator(el, cfg){
               <input type="number" id="in-${f.id}" inputmode="decimal" placeholder="${f.placeholder||"0.00"}" value="${f.value!==undefined?f.value:""}" min="0" step="any">
               ${f.suffix?`<span class="suffix">${f.suffix}</span>`:""}
             </div>`}
+          ${f.hint?`<small class="uk-ebay-hint">${f.hint}</small>`:""}
           <div class="err-msg">Please enter a valid non-negative number.</div>
         </div>`).join("")}
     ${ebayLayout?"</div>":""}
       <div id="res-${cfg.id}"></div>
       <div class="calc-actions">
-        ${cfg.button!==false?`<button class="btn btn-gold" onclick="runCalc('${cfg.id}')">${cfg.buttonText||"Calculate"}</button>`:""}
-        <button class="btn btn-outline" onclick="resetCalc('${cfg.id}')">Reset</button>
-        <button class="btn btn-outline" onclick="copyResult('${cfg.id}')">Copy Result</button>
+        ${cfg.ebayUK
+          ? `<button class="btn btn-gold uk-ebay-reset" onclick="resetCalc('${cfg.id}')">Reset calculator</button>`
+          : `${cfg.button!==false?`<button class="btn btn-gold" onclick="runCalc('${cfg.id}')">${cfg.buttonText||"Calculate"}</button>`:""}
+            <button class="btn btn-outline" onclick="resetCalc('${cfg.id}')">Reset</button>
+            <button class="btn btn-outline" onclick="copyResult('${cfg.id}')">Copy Result</button>`}
       </div>
     </div>`;
   window.__calcs = window.__calcs || {};
@@ -892,6 +911,7 @@ function buildCalculator(el, cfg){
     cfg.fields.forEach(f=> el.querySelector("#in-"+f.id).addEventListener("input",()=>runCalc(cfg.id,true)));
     el.querySelector(`#res-${cfg.id}`).innerHTML = emptyState();
   }
+  if(cfg.ebayUK) runCalc(cfg.id,true);
 }
 function emptyState(){ return `<div class="results" style="grid-template-columns:1fr"><div class="result-main" style="background:var(--bg);border-style:dashed"><span style="color:var(--muted);font-size:.9rem">Enter your numbers to see your estimated profit.</span></div></div>`; }
 function runCalc(id, silent){
@@ -914,7 +934,7 @@ function runCalc(id, silent){
   });
   const resEl=document.getElementById("res-"+id);
   if(hasError){ if(!silent) toast("Please fix the highlighted fields."); return; }
-  if(!anyValue){ resEl.innerHTML=emptyState(); return; }
+  if(!anyValue&&!cfg.ebayUK){ resEl.innerHTML=emptyState(); return; }
   if(cfg.feeKey&&!cfg.ebayUK&&!cfg.ebayMarket){
     const feePct=document.getElementById("toolRatePct-"+id).value.trim();
     const fixedFee=document.getElementById("toolRateFixed-"+id).value.trim();
@@ -929,10 +949,26 @@ function runCalc(id, silent){
   }
   const out = cfg.compute(vals);
   window.__lastResults = window.__lastResults||{}; window.__lastResults[id]=out;
-  resEl.innerHTML = `<div class="results">${out.map(r=> r.main
-    ? `<div class="result-main"><div class="rm-label">${r.label}</div><div class="rm-value ${r.neg?"":""}" style="${r.neg?'color:#DC2626':''}">${r.value}</div></div>`
-    : `<div class="result-mini ${r.neg?'neg':''}"><div class="rm-label">${r.label}</div><div class="rm-value">${r.value}</div></div>`
-  ).join("")}</div>`;
+  if(cfg.ebayUK){
+    const values=Object.fromEntries(out.map(result=>[result.label,result.value]));
+    resEl.innerHTML=`<div class="uk-ebay-results">
+      <div class="uk-ebay-total-fee">eBay Fee: <strong>${values["eBay Fee"]}</strong></div>
+      <div class="uk-ebay-fee-details">
+        <div>Total FVF: ${values["Total FVF"]}</div>
+        <div>FVF rate: ${values["FVF rate"]}</div>
+        <div>Transaction fee: ${values["Transaction fee"]}</div>
+        <div>Regulatory Operating fee: ${values["Regulatory Operating fee"]}</div>
+        <div>VAT included: ${values["VAT included"]}</div>
+      </div>
+      <div class="uk-ebay-profit">Total Profit: <strong>${values["Total Profit"]}</strong></div>
+      <div class="uk-ebay-margin">Profit margin: ${values["Profit margin"]} of sold price</div>
+    </div>`;
+  } else {
+    resEl.innerHTML = `<div class="results">${out.map(r=> r.main
+      ? `<div class="result-main"><div class="rm-label">${r.label}</div><div class="rm-value ${r.neg?"":""}" style="${r.neg?'color:#DC2626':''}">${r.value}</div></div>`
+      : `<div class="result-mini ${r.neg?'neg':''}"><div class="rm-label">${r.label}</div><div class="rm-value">${r.value}</div></div>`
+    ).join("")}</div>`;
+  }
   if(!silent && !window.__calcFired){ window.__calcFired=true; /* calculator_completed event hook */ }
 }
 function resetCalc(id){
@@ -948,7 +984,8 @@ function resetCalc(id){
     document.getElementById("fld-"+f.id).classList.remove("error");
   });
   if(window.__lastResults) delete window.__lastResults[id];
-  document.getElementById("res-"+id).innerHTML = cfg.instant? emptyState():"";
+  if(cfg.ebayUK) runCalc(id,true);
+  else document.getElementById("res-"+id).innerHTML = cfg.instant? emptyState():"";
   toast("Calculator reset.");
 }
 async function copyResult(id){
@@ -1409,6 +1446,78 @@ const TOOLS = {
   }}
 };
 
+const UK_EBAY_FIELDS=[
+  {id:"price",label:"Sold Price",prefix:"£",hint:"Includes the VAT if you are a business seller."},
+  {id:"shippingCharged",label:"Shipping Charged",prefix:"£",hint:"The amount you charge your buyer for shipping."},
+  {id:"cost",label:"Item Cost",prefix:"£",hint:"Includes the VAT you paid for the item."},
+  {id:"shipping",label:"Shipping Cost",prefix:"£",hint:"Includes the VAT you paid for shipping."},
+  {id:"orders",label:"No. of order(s)",placeholder:"1",value:1},
+  {id:"sellerType",label:"Seller type",type:"select",options:["Private","Business"],default:"Private"},
+  {id:"sellerLevel",label:"Seller level",type:"select",options:["Above Standard","Top Rated","Below Standard"],default:"Above Standard"},
+  {id:"adRate",label:"Promoted Ad Rate (%)"},
+  {id:"charity",label:"Donated to charity (%)"},
+  {id:"promo",label:"FVF promotion?",type:"select",options:["No","80% off FVF","50% off FVF","Max £3 FVF","2% FVF"],default:"No"},
+  {id:"overseas",label:"Overseas sales?",type:"select",options:["No","Eurozone & Northern Europe","United States","Canada","All other countries"],default:"No"},
+  {id:"ukResident",label:"Residing inside the UK?",type:"select",options:["Yes","No"],default:"Yes"},
+  {id:"category",label:"Item Category",type:"select",options:[
+    "Everything else","Antiques","Art","Baby","Books, Comics & Magazines","Business, Office & Industrial","Cameras & Photography","Clothing, Shoes & Accessories","Coins","Collectables","Computers, Tablets & Networking","Crafts","Dolls & Bears","Films & TV","Event Tickets","Garden & Patio","Health & Beauty","Holidays & Travel","Home, Furniture & DIY","Jewellery & Watches","Memorials & Funerals","Mobile Phones & Communication","Music","Musical Instruments","Pet Supplies","Pottery, Porcelain & Glass","Sound & Vision","Sporting Goods","Sports Memorabilia","Stamps","Toys & Games","Vehicle Parts & Accessories","Video Games & Consoles","Wholesale & Job Lots"
+  ],default:"Everything else",fullWidth:true}
+];
+function computeUkEbay(v){
+  const orders=Math.max(1,Math.floor(v.orders||1));
+  const salePerOrder=(v.price||0)+(v.shippingCharged||0);
+  const sale=salePerOrder*orders;
+  const isPrivate=v.sellerType==="Private";
+  const freeUkPrivateSeller=isPrivate&&v.ukResident==="Yes";
+  let tiers=[{limit:Infinity,rate:10.9}];
+  if(freeUkPrivateSeller) tiers=[{limit:Infinity,rate:0}];
+  else if(isPrivate) tiers=[{limit:5000,rate:12.8},{limit:Infinity,rate:3}];
+  else if(v.category==="Cameras & Photography"||v.category==="Computers, Tablets & Networking"){
+    tiers=[{limit:1000,rate:6.9},{limit:Infinity,rate:3}];
+  } else if(v.category==="Home, Furniture & DIY"){
+    tiers=[{limit:500,rate:11.9},{limit:Infinity,rate:7.9}];
+  } else if(v.category==="Jewellery & Watches") tiers=[{limit:Infinity,rate:11.9}];
+  else if(v.category==="Mobile Phones & Communication") tiers=[{limit:Infinity,rate:salePerOrder<=400?8.9:9.9}];
+  else if(v.category==="Toys & Games") tiers=[{limit:Infinity,rate:salePerOrder<=250?10.9:7.9}];
+  else if(v.category==="Vehicle Parts & Accessories") tiers=[{limit:Infinity,rate:8.9}];
+  else if(v.category==="Video Games & Consoles") tiers=[{limit:Infinity,rate:8.9}];
+  else if(v.category==="Everything else") tiers=[{limit:Infinity,rate:isPrivate?12.8:10.9}];
+  else if(v.category==="Art") tiers=[{limit:Infinity,rate:10.9}];
+  let finalValueFee=ebayTierFee(salePerOrder,tiers)*orders;
+  if(v.sellerLevel==="Top Rated") finalValueFee*=0.9;
+  if(v.promo==="80% off FVF") finalValueFee*=0.2;
+  else if(v.promo==="50% off FVF") finalValueFee*=0.5;
+  else if(v.promo==="Max £3 FVF") finalValueFee=Math.min(finalValueFee,3*orders);
+  else if(v.promo==="2% FVF"&&salePerOrder>=30) finalValueFee=sale*0.02;
+  const noTransactionPromo=v.promo==="Max £3 FVF"||(v.promo==="2% FVF"&&salePerOrder>=30);
+  const transactionPerOrder=freeUkPrivateSeller||noTransactionPromo?0:!isPrivate&&salePerOrder<=10&&v.category==="Everything else"?0.10:0.30;
+  const transactionFee=transactionPerOrder*orders;
+  const regulatoryFee=freeUkPrivateSeller?0:sale*0.0035;
+  let internationalRate=0;
+  if(v.overseas==="Eurozone & Northern Europe") internationalRate=isPrivate?3:0.5;
+  else if(v.overseas==="United States"||v.overseas==="Canada") internationalRate=isPrivate?3:1.8;
+  else if(v.overseas==="All other countries") internationalRate=isPrivate?3:2;
+  const internationalFee=sale*internationalRate/100;
+  const currencyConversionFee=v.overseas==="No"?0:sale*0.025;
+  const promotedFee=sale*(v.adRate||0)/100;
+  const charityFee=sale*(v.charity||0)/100;
+  const vatIncluded=isPrivate?0:sale*20/120;
+  const vatOnFees=isPrivate?0:(finalValueFee+transactionFee+regulatoryFee+internationalFee+currencyConversionFee+promotedFee+charityFee)*0.2;
+  const ebayFee=finalValueFee+transactionFee+regulatoryFee+internationalFee+currencyConversionFee+promotedFee+charityFee+vatOnFees;
+  const profit=sale-(v.cost||0)*orders-(v.shipping||0)*orders-ebayFee-vatIncluded;
+  const margin=sale>0?profit/sale*100:NaN;
+  const fvfRate=sale>0?finalValueFee/sale*100:0;
+  return [
+    {label:"eBay Fee",value:money(ebayFee,"GBP")},
+    {label:"Total FVF",value:money(finalValueFee,"GBP")},
+    {label:"FVF rate",value:fvfRate%1?fvfRate.toFixed(1)+"%":fvfRate.toFixed(0)+"%"},
+    {label:"Transaction fee",value:money(transactionFee,"GBP")},
+    {label:"Regulatory Operating fee",value:money(regulatoryFee,"GBP")},
+    {label:"VAT included",value:money(vatIncluded,"GBP")},
+    {label:"Total Profit",value:money(profit,"GBP")},
+    {label:"Profit margin",value:isFinite(margin)?pct(margin):"—"}
+  ];
+}
 const ukWorldwideTool=TOOLS["ebay-profit-calculator"];
 TOOLS["ebay-profit-calculator"]={
   ...ukWorldwideTool,
@@ -1419,8 +1528,8 @@ TOOLS["ebay-profit-calculator"]={
   ebayMarketCode:"GB",
   currency:"GBP",
   feeKey:"ebay",
-  fields:ukWorldwideTool.fields.filter(field=>field.id!=="country"),
-  compute:values=>ukWorldwideTool.compute({...values,country:"GB"})
+  fields:UK_EBAY_FIELDS,
+  compute:computeUkEbay
 };
 ["US","CA","AU","DE","FR","IT"].forEach(code=>{
   TOOLS["ebay-"+code.toLowerCase()+"-fee-calculator"]=createEbayMarketTool(code);
@@ -1873,7 +1982,7 @@ function ebayMarketSelectOptions(selected){
   }).join("");
 }
 function ebayMarketDetails(code){
-  if(code==="GB") return ukEbayGuide();
+  if(code==="GB") return "";
   const market=EBAY_MARKETS[code], config=ebayMarketToolConfig(code);
   const marketFields=config.fields.filter(field=>!["price","shippingCharged","cost","shipping","orders","other"].includes(field.id));
   const features=marketFields.map(field=>{
@@ -1897,7 +2006,7 @@ function pageEbayMarketplace(code="GB",legacyRoute=false){
     : `<a href="/">Home</a> / <a href="/marketplaces">Marketplaces</a> / <span>eBay</span>`;
   return `<section class="tool-page"><div class="container">
     <div class="breadcrumb">${breadcrumb}</div>
-    <div class="tool-layout-ebay" style="align-items:start">
+    <div id="ebayPageLayout" class="tool-layout-ebay" style="align-items:start">
       <div>
         <h1 id="ebayPageTitle" style="font-size:clamp(1.8rem,4vw,2.5rem);margin-bottom:12px">${market.name} Fee Calculator</h1>
         <p id="ebayPageDescription" style="margin-bottom:24px;font-size:1.05rem">Select your eBay marketplace to see its currency, fee controls and seller options.</p>
@@ -1914,11 +2023,12 @@ function mountEbayMarketplaceCalculator(code){
   if(!market){ console.error("Unsupported eBay marketplace:",code); return; }
   const select=document.getElementById("ebayCountrySelect");
   if(select) select.value=code;
+  document.getElementById("ebayPageLayout").classList.toggle("uk-ebay-single-column",code==="GB");
   document.getElementById("ebayPageTitle").textContent=market.name+" Fee Calculator";
   document.getElementById("ebayPageDescription").textContent="Estimate profit using "+market.name+"'s marketplace fee rules, currency and seller options.";
   const config=ebayMarketToolConfig(code);
   buildCalculator(document.getElementById("toolCalc"),{...config,id:"ebay-unified",title:"Fees and selling costs",button:"auto"});
-  document.getElementById("ebayMarketTrust").innerHTML=`<div class="trust-panel"><span class="tp-icon">ⓘ</span><div><strong>Fee data:</strong> ${market.reviewed}. Fees vary by category, account and destination. Treat this as an estimate and confirm your listing's fee preview. <a href="${market.official}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Official eBay fees</a>.</div></div>`;
+  document.getElementById("ebayMarketTrust").innerHTML=code==="GB"?"":`<div class="trust-panel"><span class="tp-icon">ⓘ</span><div><strong>Fee data:</strong> ${market.reviewed}. Fees vary by category, account and destination. Treat this as an estimate and confirm your listing's fee preview. <a href="${market.official}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Official eBay fees</a>.</div></div>`;
   document.getElementById("ebayMarketDetails").innerHTML=ebayMarketDetails(code);
 }
 function changeEbayMarketplace(code){
