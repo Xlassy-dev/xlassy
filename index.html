@@ -1412,8 +1412,8 @@ const TOOLS = {
 const ukWorldwideTool=TOOLS["ebay-profit-calculator"];
 TOOLS["ebay-profit-calculator"]={
   ...ukWorldwideTool,
-  title:"UK eBay Fee Calculator",
-desc:"Calculate final value fees and profit when selling on eBay.co.uk.",
+  title:"eBay Fee Calculator",
+  desc:"Calculate eBay fees and profit with marketplace-specific inputs for supported countries.",
   ebayUK:true,
   ebayMarket:true,
   ebayMarketCode:"GB",
@@ -1425,6 +1425,27 @@ desc:"Calculate final value fees and profit when selling on eBay.co.uk.",
 ["US","CA","AU","DE","FR","IT"].forEach(code=>{
   TOOLS["ebay-"+code.toLowerCase()+"-fee-calculator"]=createEbayMarketTool(code);
 });
+const EBAY_TOOL_COUNTRIES={
+  "ebay-profit-calculator":"GB",
+  "ebay-us-fee-calculator":"US",
+  "ebay-ca-fee-calculator":"CA",
+  "ebay-au-fee-calculator":"AU",
+  "ebay-de-fee-calculator":"DE",
+  "ebay-fr-fee-calculator":"FR",
+  "ebay-it-fee-calculator":"IT"
+};
+function isHiddenEbayCountryTool(slug){
+  return Object.prototype.hasOwnProperty.call(EBAY_TOOL_COUNTRIES,slug)&&slug!=="ebay-profit-calculator";
+}
+function marketplaceTools(category){
+  return Object.entries(TOOLS).filter(([slug,tool])=>tool.cat===category&&!isHiddenEbayCountryTool(slug));
+}
+function marketplaceToolUrl(slug){
+  return slug==="ebay-profit-calculator"?"/ebay":"/calculator/"+slug;
+}
+function marketplaceToolTitle(slug,tool){
+  return slug==="ebay-profit-calculator"?"eBay Fee Calculator":tool.title;
+}
 
 /* ================= COMPARISON ENGINE ================= */
 function computeMarketplace(key, v, rate){
@@ -1491,7 +1512,7 @@ const FAQS = [
 
 /* ================= SEARCH INDEX ================= */
 const SEARCH_INDEX = [
-  ...Object.entries(TOOLS).map(([slug,t])=>({type:"Tool", title:t.title, url:"/calculator/"+slug, keywords:(t.title+" "+t.cat+" "+t.desc).toLowerCase()})),
+  ...Object.entries(TOOLS).filter(([slug])=>!isHiddenEbayCountryTool(slug)).map(([slug,t])=>({type:"Tool", title:marketplaceToolTitle(slug,t), url:marketplaceToolUrl(slug), keywords:(t.title+" "+t.cat+" "+t.desc).toLowerCase()})),
   {type:"Tool", title:"Marketplace Profit Comparison", url:"/compare", keywords:"compare marketplaces amazon ebay shopify etsy walmart side by side"},
   ...Object.keys(FEE_DATA.marketplaces).map(k=>({type:"Category", title:FEE_DATA.marketplaces[k].name+" Tools", url:"/"+k, keywords:k+" marketplace seller fees profit"})),
   ...GUIDES.map(g=>({type:"Guide", title:g.title, url:"/guides", keywords:g.title.toLowerCase()})),
@@ -1580,10 +1601,10 @@ function pageHome(){
 }
 function directoryCards(){
   const groups = {};
-  Object.entries(TOOLS).forEach(([slug,t])=>{ (groups[t.cat]=groups[t.cat]||[]).push({slug,...t}); });
+  Object.entries(TOOLS).filter(([slug])=>!isHiddenEbayCountryTool(slug)).forEach(([slug,t])=>{ (groups[t.cat]=groups[t.cat]||[]).push({slug,...t}); });
   return Object.entries(groups).map(([cat,items])=>`
     <div class="card"><div class="card-icon">◈</div><h3>${cat}</h3><p>${items.length} tools</p>
-    ${items.slice(0,4).map(i=>`<a class="tool-link" href="/calculator/${i.slug}">${i.title} →</a>`).join("<br>")}</div>`).join("");
+    ${items.slice(0,4).map(i=>`<a class="tool-link" href="${marketplaceToolUrl(i.slug)}">${marketplaceToolTitle(i.slug,i)} →</a>`).join("<br>")}</div>`).join("");
 }
 function pageCalculators(){
   return `<section><div class="container">
@@ -1595,6 +1616,7 @@ function pageCalculators(){
   </div></section>`;
 }
 function pageTool(slug){
+  if(EBAY_TOOL_COUNTRIES[slug]) return pageEbayMarketplace(EBAY_TOOL_COUNTRIES[slug],true);
   const t = TOOLS[slug]; if(!t) return page404();
   const isUkEbay=t.ebayMarketCode==="GB";
   const ebayMarket=t.ebayMarketCode?EBAY_MARKETS[t.ebayMarketCode]:null;
@@ -1633,7 +1655,7 @@ function pageTool(slug){
 }
 function relatedTools(slug){
   const t=TOOLS[slug];
-  return Object.entries(TOOLS).filter(([s,x])=>s!==slug && (x.cat===t.cat || ["Profit & Pricing","Marketing & Growth"].includes(x.cat))).slice(0,4)
+  return Object.entries(TOOLS).filter(([s,x])=>s!==slug&&!isHiddenEbayCountryTool(s) && (x.cat===t.cat || ["Profit & Pricing","Marketing & Growth"].includes(x.cat))).slice(0,4)
     .map(([s,x])=>({slug:s,title:x.title}));
 }
 function miniFaq(t){
@@ -1699,17 +1721,6 @@ function ukEbayGuide(){
     {q:"Where can I confirm the current fee?",a:"Check eBay's official private or business seller fee pages and the fee preview shown when creating or editing your listing."}
   ];
   return `<article class="ebay-guide content-block" aria-label="UK eBay fee information">
-    <h2>Other Calculators</h2>
-    <ul>
-      <li><a href="/calculator/ebay-profit-calculator">Worldwide eBay calculator</a></li>
-      <li><a href="/calculator/ebay-us-fee-calculator">US eBay calculator</a></li>
-      <li><a href="/calculator/ebay-ca-fee-calculator">Canada eBay calculator</a></li>
-      <li><a href="/calculator/ebay-au-fee-calculator">Australia eBay calculator</a></li>
-      <li><a href="/calculator/ebay-de-fee-calculator">Germany eBay calculator</a></li>
-      <li><a href="/calculator/ebay-fr-fee-calculator">France eBay calculator</a></li>
-      <li><a href="/calculator/ebay-it-fee-calculator">Italy eBay calculator</a></li>
-    </ul>
-
     <h2>United Kingdom eBay Fees Structure</h2>
     <p>UK eBay fees can depend on whether you sell privately or as a business, the listing category, the transaction amount and the buyer's location. eBay may also charge for optional promotion services or currency conversion.</p>
     <p><strong>Reference schedule: 30 July 2026.</strong> The linked schedule contains private-seller statements that may not reflect newer UK policies. Treat the rates below as a snapshot of that reference and verify current charges with eBay before listing.</p>
@@ -1846,14 +1857,77 @@ function pageMarketplaces(){
       <p>Open every profit, fee and advertising tool available for each marketplace.</p>
     </div>
     <div class="cards-grid">${Object.entries(SECTION_CONTENT).map(([key,s])=>{
-      const tools=Object.entries(TOOLS).filter(([_,t])=>t.cat===s.name);
+      const tools=marketplaceTools(s.name);
       return `<div class="card"><div class="card-icon">◈</div><h3>${s.name}</h3><p>${s.desc}</p><p style="margin-top:10px"><strong>${tools.length}</strong> tools available</p><a class="tool-link" href="/${key}">View ${s.name} Tools →</a></div>`;
     }).join("")}</div>
   </div></section>`;
 }
+const EBAY_MARKET_ORDER=["GB","US","CA","AU","DE","FR","IT"];
+function ebayMarketToolConfig(code){
+  return code==="GB"?TOOLS["ebay-profit-calculator"]:createEbayMarketTool(code);
+}
+function ebayMarketSelectOptions(selected){
+  return EBAY_MARKET_ORDER.map(code=>{
+    const country=COUNTRY_OPTIONS.find(option=>option.code===code);
+    return `<option value="${code}"${code===selected?" selected":""}>${country?country.name:EBAY_MARKETS[code].name}</option>`;
+  }).join("");
+}
+function ebayMarketDetails(code){
+  if(code==="GB") return ukEbayGuide();
+  const market=EBAY_MARKETS[code], config=ebayMarketToolConfig(code);
+  const marketFields=config.fields.filter(field=>!["price","shippingCharged","cost","shipping","orders","other"].includes(field.id));
+  const features=marketFields.map(field=>{
+    const options=field.type==="select"&&field.options?` — ${field.options.join(", ")}`:"";
+    return `<li><strong>${field.label}</strong>${options}</li>`;
+  }).join("");
+  return `<article class="content-block" aria-label="${market.name} fee details">
+    <h2>How ${market.name} fees are calculated</h2>
+    <p>This calculator uses the selected eBay marketplace's fee rules and currency. Category, seller status, destination and optional services can change the final amount.</p>
+    <div class="formula">Net Profit = Item Price + Shipping Charged − Item Cost − Shipping Cost − eBay Fees − Other Expenses</div>
+    <h2>${market.name} options</h2>
+    <ul>${features}</ul>
+    <p>${market.reviewed}. Rates are estimates; confirm the current amount with your listing's fee preview.</p>
+    <p><a href="${market.source}" target="_blank" rel="noopener noreferrer">Reference calculator</a> · <a href="${market.official}" target="_blank" rel="noopener noreferrer">Official eBay fees</a></p>
+  </article>`;
+}
+function pageEbayMarketplace(code="GB",legacyRoute=false){
+  const market=EBAY_MARKETS[code]||EBAY_MARKETS.GB;
+  const breadcrumb=legacyRoute
+    ? `<a href="/">Home</a> / <a href="/calculators">Calculators</a> / <span>${market.name}</span>`
+    : `<a href="/">Home</a> / <a href="/marketplaces">Marketplaces</a> / <span>eBay</span>`;
+  return `<section class="tool-page"><div class="container">
+    <div class="breadcrumb">${breadcrumb}</div>
+    <div class="tool-layout-ebay" style="align-items:start">
+      <div>
+        <h1 id="ebayPageTitle" style="font-size:clamp(1.8rem,4vw,2.5rem);margin-bottom:12px">${market.name} Fee Calculator</h1>
+        <p id="ebayPageDescription" style="margin-bottom:24px;font-size:1.05rem">Select your eBay marketplace to see its currency, fee controls and seller options.</p>
+        <div class="field"><label for="ebayCountrySelect">Country / eBay marketplace</label><select id="ebayCountrySelect" onchange="changeEbayMarketplace(this.value)">${ebayMarketSelectOptions(code)}</select></div>
+        <div id="toolCalc"></div>
+        <div id="ebayMarketTrust"></div>
+      </div>
+      <div id="ebayMarketDetails"></div>
+    </div>
+  </div></section>`;
+}
+function mountEbayMarketplaceCalculator(code){
+  const market=EBAY_MARKETS[code];
+  if(!market){ console.error("Unsupported eBay marketplace:",code); return; }
+  const select=document.getElementById("ebayCountrySelect");
+  if(select) select.value=code;
+  document.getElementById("ebayPageTitle").textContent=market.name+" Fee Calculator";
+  document.getElementById("ebayPageDescription").textContent="Estimate profit using "+market.name+"'s marketplace fee rules, currency and seller options.";
+  const config=ebayMarketToolConfig(code);
+  buildCalculator(document.getElementById("toolCalc"),{...config,id:"ebay-unified",title:"Fees and selling costs",button:"auto"});
+  document.getElementById("ebayMarketTrust").innerHTML=`<div class="trust-panel"><span class="tp-icon">ⓘ</span><div><strong>Fee data:</strong> ${market.reviewed}. Fees vary by category, account and destination. Treat this as an estimate and confirm your listing's fee preview. <a href="${market.official}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Official eBay fees</a>.</div></div>`;
+  document.getElementById("ebayMarketDetails").innerHTML=ebayMarketDetails(code);
+}
+function changeEbayMarketplace(code){
+  mountEbayMarketplaceCalculator(code);
+}
 function pageMarketplace(key){
   const s=SECTION_CONTENT[key]; if(!s) return page404();
-  const tools=Object.entries(TOOLS).filter(([_,t])=>t.cat===s.name);
+  if(key==="ebay") return pageEbayMarketplace("GB");
+  const tools=marketplaceTools(s.name);
   return `<section><div class="container">
     <div class="breadcrumb"><a href="/">Home</a> / <span>${s.name}</span></div>
     <div style="max-width:640px;margin-bottom:40px"><h1 style="font-size:clamp(1.9rem,4vw,2.6rem);margin-bottom:12px">${s.name} Seller Tools</h1><p style="font-size:1.05rem">${s.desc}</p></div>
@@ -2245,6 +2319,7 @@ function router(){
   if(parts.length===0) html = pageHome();
   else if(parts[0]==="calculators") html = pageCalculators();
   else if(parts[0]==="marketplaces") html = pageMarketplaces();
+  else if(parts[0]==="calculator" && EBAY_TOOL_COUNTRIES[parts[1]]) html = pageEbayMarketplace(EBAY_TOOL_COUNTRIES[parts[1]],true);
   else if(parts[0]==="calculator" && parts[1]) html = pageTool(parts[1]);
   else if(parts[0]==="compare") html = pageCompare();
   else if(SECTION_CONTENT[parts[0]]) html = pageMarketplace(parts[0]);
@@ -2281,7 +2356,11 @@ function router(){
       runCalc("hero",true); animateCounters();
     },50);
   }
-  if(parts[0]==="calculator" && parts[1] && TOOLS[parts[1]]){
+  if(parts[0]==="ebay"){
+    mountEbayMarketplaceCalculator("GB");
+  } else if(parts[0]==="calculator" && EBAY_TOOL_COUNTRIES[parts[1]]){
+    mountEbayMarketplaceCalculator(EBAY_TOOL_COUNTRIES[parts[1]]);
+  } else if(parts[0]==="calculator" && parts[1] && TOOLS[parts[1]]){
     buildCalculator(document.getElementById("toolCalc"), {...TOOLS[parts[1]], id:parts[1], title:"", button:"auto"});
     setTimeout(()=>{ if(currentRoute().split("?")[0]!==route)return; runCalc(parts[1],true); },30);
   }
